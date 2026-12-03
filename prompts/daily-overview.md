@@ -25,16 +25,16 @@ In plain English, short, as a list a maintainer reads in two minutes. Link every
 request, issue, item and run. Leave a section out if it has nothing to say, except
 section 1, which says "Nothing" when it is empty.
 
-1. **Needs a human.** Everything a maintainer has to do or decide:
-   - Renovate pull requests blocked by the stop list which were opened in the last 24
-     hours (`createdAt`). Check the title and the updated dependency against STOP-LIST.md,
-     including the indirect case. Name the entry and link each pull request. The older
-     blocked ones are known; they go into section 2 as one line per entry.
+1. **Needs a human.** Only what a maintainer has to do or decide now. Pull requests held
+   back by the stop list never belong here: holding them back is the rule working, not
+   work for anybody.
    - Pull requests by people, not by bots, which are not drafts and wait for a review.
    - Runs waiting for approval.
    - Workflows of vanillabp/ops whose state is not `active`.
 2. **Waiting.**
-   - Per stop list entry one line: how many Renovate pull requests it holds back. No list.
+   - Per stop list entry one line: how many Renovate pull requests it holds back, and the
+     links of those opened in the last 24 hours (`createdAt`). Check the title and the
+     updated dependency against STOP-LIST.md, including the indirect case.
    - Renovate pull requests which are neither blocked nor new and wait for a check of a
      minor update (task R3), as one line each.
    - Draft pull requests.
@@ -52,7 +52,8 @@ sentences or list items, not in caveman style: people read them.
 ## `out/slack.txt`: the Slack summary
 
 Only the items of section 1, one line each, at most 80 characters, without links. The
-link to the issue is added by the workflow. If section 1 is empty, write an empty file.
+link to the issue is added by the workflow. If section 1 is empty, write an empty file,
+so nobody is notified. Nothing from the other sections goes into this file.
 
 Do not invent anything which is not in `data/`. If an input file is empty or missing,
 say so in one line of the overview.

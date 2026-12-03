@@ -110,8 +110,9 @@ Trigger: Renovate opens or updates a pull request.
 
 The script checks the direct case: is a listed dependency raised to a blocked version?
 Claude checks the indirect case as described in [STOP-LIST.md](STOP-LIST.md). A blocked
-pull request stays open, gets a comment naming the stop list entry, and is named once in
-the daily overview.
+pull request stays open and gets a comment naming the stop list entry. The daily overview
+counts the blocked pull requests per entry, but never as work for a human: holding them
+back is the rule working.
 
 ### R2. What Renovate merges by itself (Script)
 
@@ -272,8 +273,8 @@ issue. Otherwise nobody is notified.
 
 The overview lists:
 
-1. What needs a human: questions from workers, blocked pull requests, reviews waiting
-   for a maintainer, runs waiting for approval.
+1. What needs a human now: questions from workers, reviews waiting for a maintainer,
+   runs waiting for approval. Only this part goes to Slack.
 2. The project boards: per board, the items in Backlog, Ready, In Progress and Review,
    and among them
    - items longer than 5 working days in In Progress or Review;
