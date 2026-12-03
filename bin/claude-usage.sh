@@ -1,6 +1,6 @@
 #!/bin/bash
 # Prints the usage of the Claude subscription as JSON, or nothing if it cannot be read:
-#   {"sevenDay": {"utilization": 42, "resetsAt": "..."}, "fiveHour": {...}, "sevenDayOpus": {...}}
+#   {"sevenDay": {"utilization": 42, "resetsAt": "..."}, "sevenDayOpus": {...}}
 #
 # Claude Code's /usage reads the same endpoint. Anthropic does not document it, so it may
 # change; callers have to cope with an empty answer.
@@ -12,5 +12,5 @@ answer=$(curl -sS --max-time 20 https://api.anthropic.com/api/oauth/usage \
 
 jq -c 'def part(p): if p == null then null else {utilization: p.utilization, resetsAt: p.resets_at} end;
        select(.seven_day.resets_at != null)
-       | {sevenDay: part(.seven_day), fiveHour: part(.five_hour), sevenDayOpus: part(.seven_day_opus)}' \
+       | {sevenDay: part(.seven_day), sevenDayOpus: part(.seven_day_opus)}' \
   <<< "$answer" 2>/dev/null

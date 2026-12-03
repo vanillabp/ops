@@ -8,15 +8,37 @@ when a human decides. Automation is built from this file, task by task.
 
 Every task is done by one of three kinds of worker.
 
-| Worker | What it is                                                                 | Costs                             |
-|--------|----------------------------------------------------------------------------|-----------------------------------|
-| Script | A plain GitHub Actions workflow in this repository; no AI                  | Nothing; public runners are free  |
-| Claude | Claude Code, started by `anthropics/claude-code-action` or a scheduled run | The VanillaBP Claude subscription |
-| Human  | A maintainer                                                               | Time                              |
+| Worker | What it is                                                | Costs                             |
+|--------|-----------------------------------------------------------|-----------------------------------|
+| Script | A plain GitHub Actions workflow in this repository; no AI | Nothing; public runners are free  |
+| Claude | Claude Code, started by a workflow of this repository     | The VanillaBP Claude subscription |
+| Human  | A maintainer                                              | Time                              |
 
 The rule: whatever can be decided by looking at a status, a version number or a log line
 is done by a script. Claude is used where reading and judging is needed. A human decides
 what the rules below send to a human.
+
+### When Claude runs
+
+Claude does not poll. Scripts look, often and cheaply; Claude is started only when a
+script found something which needs judgment, and only for that one thing: one red run,
+one pull request, one issue, one answer. The only Claude run on a timetable is the daily
+overview.
+
+| Kind of work                                                                   | Model  |
+|--------------------------------------------------------------------------------|--------|
+| Simple: the daily overview, a first answer, sorting a failure, a summary       | Sonnet |
+| Content: fixes, assessments of updates, reviews, stories, answers to questions | Opus   |
+
+A Claude run for content work starts in a checkout of `vanillabp/development-workspace`,
+so it has the same rules as an interactive session: `CLAUDE.md`, `AGENTS.md`, the skills
+under `.claude/skills` and the memory seed from `.claude/memory-seed`. The repository the
+work is about is checked out inside it. The user skills of `vanillabp/skills` are added
+when the work is about them or about the blueprints. Every Claude run uses the caveman
+plugin to keep its output short. Texts it writes for people, such as issues, comments and
+pull requests, stay in plain English.
+
+The setup is the composite action `.github/actions/claude`.
 
 GitHub is the record of everything: reports, questions and answers live there. Slack only
 points to GitHub, as a convenience; nothing is lost if a Slack message is missed.
@@ -269,8 +291,8 @@ and says so.
 One issue in this repository, "Weekly report until YYYY-MM-DD", label `weekly-report`. It
 lists:
 
-1. How much of the week's limit of the Claude subscription was used, in percent, and the
-   five-hour limit at that moment. This shows whether the subscription still fits.
+1. How much of the week's limit of the Claude subscription was used, in percent. This
+   shows whether the subscription still fits.
 2. Every stop list entry without a review date, with the question whether it stays and
    until when.
 3. The week in numbers: runs rerun after an infrastructure failure, and more as the later
@@ -341,13 +363,11 @@ limit starts again. A hit limit is never a red build.
 
 If the weekly report shows 80 % or more for several weeks, in this order:
 
-1. Do less with Claude. Move more of the work to scripts, use Sonnet or Haiku where the
-   task allows it, lower `--max-turns`, and run less often.
-2. Spread the work. The five-hour limit fills up when everything runs at once; the
-   periodic work runs at night anyway.
-3. Take a bigger plan, for example Max 20x instead of Max 5x, or buy extra usage for the
+1. Do less with Claude. Move more of the work to scripts, give simple tasks to Sonnet,
+   lower `--max-turns`, and run less often.
+2. Take a bigger plan, for example Max 20x instead of Max 5x, or buy extra usage for the
    subscription, if Anthropic offers it for the plan.
-4. Move single heavy tasks to the API with their own key and budget.
+3. Move single heavy tasks to the API with their own key and budget.
 
 The interactive sessions use the same subscription. Their share is part of the weekly
 figure.

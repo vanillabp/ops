@@ -40,7 +40,8 @@ section 1, which says "Nothing" when it is empty.
 4. **Still red.** The runs in `red-runs.jsonl`, with repository, workflow and since when.
 5. **Limits.** One line with the remaining API quota, only if under 20 %.
 
-Use no tables wider than four columns and no emoji.
+Use no tables wider than four columns and no emoji. Write both files in plain, full English
+sentences or list items, not in caveman style: people read them.
 
 ## `out/slack.txt`: the Slack summary
 

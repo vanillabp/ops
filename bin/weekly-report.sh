@@ -42,8 +42,7 @@ slack=$(mktemp)
   echo
   if [ -n "$usage" ]; then
     jq -r '"- Weekly limit used: **\(.sevenDay.utilization | round) %**, starts again \(.sevenDay.resetsAt)",
-           (if .sevenDayOpus != null then "- Weekly limit for Opus used: \(.sevenDayOpus.utilization | round) %" else empty end),
-           "- Five-hour limit right now: \(.fiveHour.utilization // 0 | round) %"' <<< "$usage"
+           (if .sevenDayOpus != null then "- Weekly limit for Opus used: \(.sevenDayOpus.utilization | round) %" else empty end)' <<< "$usage"
     used=$(jq -r '.sevenDay.utilization | round' <<< "$usage")
     if [ "$used" -ge 80 ]; then
       echo
