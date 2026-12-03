@@ -44,6 +44,7 @@ heading (see [Asking a human](#asking-a-human)).
 | Add or move items in a GitHub project           | yes                | yes                     |                             |
 | Close a pull request or an issue                |                    |                         | yes                         |
 | Cancel a run                                    |                    |                         | yes                         |
+| Delete a branch whose pull request was merged   | yes                | yes                     |                             |
 | Delete any other branch                         |                    |                         | yes                         |
 | Release, tag, deploy to Maven Central or npm    |                    |                         | yes                         |
 | Change the stop list or a `DECISIONS.md` entry  |                    |                         | yes                         |
@@ -104,8 +105,8 @@ All other updates, mostly runtime dependencies, are merged only if Claude finds 
 breaking change, no new required configuration and no change in behaviour which users
 would notice. Otherwise Claude asks.
 
-*Open: is this list right? It changes the current rule "minor updates are never merged
-without an OK", so it becomes a decision once agreed.*
+Renovate itself still merges patch updates only. It builds, but it reads no release
+notes, so minor updates wait for a worker which does.
 
 ### R4. Red pull requests (Claude)
 
@@ -158,13 +159,15 @@ The script reads the failed jobs and their annotations and sorts the failure:
 Reruns happen one at a time across all repositories. A rerun right after a 429 makes
 Maven Central's block longer.
 
-### B2. Serialize scheduled builds across repositories (Script)
+### B2. Run the periodic builds at night, one after the other (Script)
 
-Nightly builds, freshness checks and syncs are started by one scheduler in this
-repository instead of a `schedule` trigger in each repository. It starts the next
-workflow only when no run is queued or running in any of the repositories above.
+Nightly builds, freshness checks and syncs run at night, so the day stays free for
+feature work. They are started by one scheduler in this repository instead of a
+`schedule` trigger in each repository. It starts the next workflow only when no run is
+queued or running in any of the repositories above.
 
-*Open: pull request and push builds stay unserialized. Should they wait as well?*
+Builds of pull requests and pushes during the day are not serialized by the scheduler.
+The person or agent who does the feature work coordinates them.
 
 ### B3. Real failures (Claude)
 
@@ -229,7 +232,9 @@ does not answer is a documentation gap and becomes a story too.
 
 Trigger: every morning.
 
-One report, posted to the place agreed in [Asking a human](#asking-a-human). It lists:
+One report. It goes to the VanillaBP Slack channel only if part 1 has an entry, that is,
+if a human has something to do. Otherwise it is written to the summary page of the
+workflow run and nobody is notified. It lists:
 
 1. What needs a human: questions from workers, blocked pull requests, reviews waiting
    for a maintainer, runs waiting for approval.
@@ -270,8 +275,9 @@ the blueprints need the change too. Every story also adapts the blueprints.
 
 ### C. Clean-up (Script, weekly)
 
-List stale branches: merged head branches which were not deleted, old `sync/*` branches.
-They are deleted only after a human's OK.
+Delete branches whose pull request was merged, without asking. List the other stale
+branches, such as old `sync/*` branches of closed pull requests; those are deleted only
+after a human's OK.
 
 ### L. Limits (Script)
 
@@ -283,19 +289,21 @@ whether the Claude subscription ran into its limits.
 
 ## Asking a human
 
-*Open: where does a worker ask?* Options:
+A worker asks with a message in the VanillaBP Slack channel. The message names the
+repository, the issue or pull request with its link, the decision or rule concerned, and
+the question. The same question is also commented on the issue or pull request, so the
+answer can be given there too.
 
-- a comment on the issue or pull request which mentions the maintainer;
-- a section in the daily overview;
-- a Slack message.
+Without an answer the question repeats in every daily overview. Nothing is done about it
+in the meantime.
 
-*Open: what happens without an answer?* Proposal: the question repeats in every daily
-overview; nothing is done in the meantime.
+*Open: the Slack channel needs an incoming webhook; its URL becomes the secret
+`SLACK_WEBHOOK_URL` of this repository.*
 
 ## Rollout
 
 1. Daily overview (O) and reruns of infrastructure failures (B1).
-2. Serialized scheduled builds (B2) and merging leftover patch updates (R2, R6).
+2. Periodic builds at night (B2) and merging leftover patch updates (R2, R6).
 3. Renovate assessment and fixes (R1, R3, R4, R5).
 4. Issues from users (I).
 5. The further tasks.
