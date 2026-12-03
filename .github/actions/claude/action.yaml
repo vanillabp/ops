@@ -1,0 +1,65 @@
+# Sets up Claude Code for a run of this repository: the CLI with the caveman plugin, and
+# for content work a checkout of vanillabp/development-workspace with its rules, skills
+# and memory seed. See "When Claude runs" in OPERATIONS.md.
+name: Set up Claude Code
+description: Installs Claude Code and, if asked, the rules of the development workspace
+
+inputs:
+  workspace:
+    description: Check out vanillabp/development-workspace and seed the memory from it
+    default: 'false'
+  user-skills:
+    description: Add the user skills of vanillabp/skills
+    default: 'false'
+
+outputs:
+  directory:
+    description: The directory Claude has to start in
+    value: ${{ steps.dir.outputs.directory }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install Claude Code and the caveman plugin
+      shell: bash
+      run: |
+        npm install -g @anthropic-ai/claude-code@2.1.335
+        claude plugin marketplace add JuliusBrussee/caveman
+        claude plugin install caveman@caveman
+
+    - name: Check out the development workspace
+      if: inputs.workspace == 'true'
+      uses: actions/checkout@v7
+      with:
+        repository: vanillabp/development-workspace
+        path: workspace
+        submodules: false
+
+    - id: dir
+      name: Seed the memory
+      shell: bash
+      run: |
+        if [ "${{ inputs.workspace }}" = true ]; then
+          dir="$GITHUB_WORKSPACE/workspace"
+          # Claude Code keeps the memory of a project under a key made from its path
+          memory="$HOME/.claude/projects/$(sed 's|[/.]|-|g' <<< "$dir")/memory"
+          mkdir -p "$memory"
+          find "$dir/.claude/memory-seed" -name '*.md' ! -name README.md -exec cp {} "$memory/" \;
+        else
+          dir="$GITHUB_WORKSPACE"
+        fi
+        echo "directory=$dir" >> "$GITHUB_OUTPUT"
+
+    - name: Check out the user skills
+      if: inputs.user-skills == 'true'
+      uses: actions/checkout@v7
+      with:
+        repository: vanillabp/skills
+        path: user-skills
+
+    - name: Add the user skills
+      if: inputs.user-skills == 'true'
+      shell: bash
+      run: |
+        mkdir -p "$HOME/.claude/skills"
+        cp -r "$GITHUB_WORKSPACE/user-skills/skills/." "$HOME/.claude/skills/"

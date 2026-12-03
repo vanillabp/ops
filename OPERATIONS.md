@@ -8,15 +8,37 @@ when a human decides. Automation is built from this file, task by task.
 
 Every task is done by one of three kinds of worker.
 
-| Worker | What it is                                                                 | Costs                             |
-|--------|----------------------------------------------------------------------------|-----------------------------------|
-| Script | A plain GitHub Actions workflow in this repository; no AI                  | Nothing; public runners are free  |
-| Claude | Claude Code, started by `anthropics/claude-code-action` or a scheduled run | The VanillaBP Claude subscription |
-| Human  | A maintainer                                                               | Time                              |
+| Worker | What it is                                                | Costs                             |
+|--------|-----------------------------------------------------------|-----------------------------------|
+| Script | A plain GitHub Actions workflow in this repository; no AI | Nothing; public runners are free  |
+| Claude | Claude Code, started by a workflow of this repository     | The VanillaBP Claude subscription |
+| Human  | A maintainer                                              | Time                              |
 
 The rule: whatever can be decided by looking at a status, a version number or a log line
 is done by a script. Claude is used where reading and judging is needed. A human decides
 what the rules below send to a human.
+
+### When Claude runs
+
+Claude does not poll. Scripts look, often and cheaply; Claude is started only when a
+script found something which needs judgment, and only for that one thing: one red run,
+one pull request, one issue, one answer. The only Claude run on a timetable is the daily
+overview.
+
+| Kind of work                                                                   | Model  |
+|--------------------------------------------------------------------------------|--------|
+| Simple: the daily overview, a first answer, sorting a failure, a summary       | Sonnet |
+| Content: fixes, assessments of updates, reviews, stories, answers to questions | Opus   |
+
+A Claude run for content work starts in a checkout of `vanillabp/development-workspace`,
+so it has the same rules as an interactive session: `CLAUDE.md`, `AGENTS.md`, the skills
+under `.claude/skills` and the memory seed from `.claude/memory-seed`. The repository the
+work is about is checked out inside it. The user skills of `vanillabp/skills` are added
+when the work is about them or about the blueprints. Every Claude run uses the caveman
+plugin to keep its output short. Texts it writes for people, such as issues, comments and
+pull requests, stay in plain English.
+
+The setup is the composite action `.github/actions/claude`.
 
 GitHub is the record of everything: reports, questions and answers live there. Slack only
 points to GitHub, as a convenience; nothing is lost if a Slack message is missed.
@@ -68,7 +90,8 @@ business-cockpit-process-engine-api-adapter, business-cockpit-operaton-adapter,
 business-cockpit-cibseven-adapter.
 
 Others: vanillabp-blueprints/blueprints, skills, renovate-config, design-system,
-development-workspace.
+development-workspace, and Phactum/mongodb-changesets, which the Business Cockpit uses for
+its database changesets.
 
 Changes travel in this order: platform, adapters, Business Cockpit, blueprints. A stage
 builds only after the snapshots of the stage before are published. An adapter fix is
@@ -90,27 +113,29 @@ Claude checks the indirect case as described in [STOP-LIST.md](STOP-LIST.md). A 
 pull request stays open, gets a comment naming the stop list entry, and is named once in
 the daily overview.
 
-### R2. Patch updates (Script)
+### R2. What Renovate merges by itself (Script)
 
-The Renovate preset merges these by itself. The script only catches what Renovate left:
-green, mergeable patch pull requests older than a day are merged.
+The preset `vanillabp/renovate-config` merges patch updates, and minors of build plugins,
+test libraries and GitHub Actions. The script only catches what Renovate left: green,
+mergeable pull requests of these kinds older than a day are merged.
 
 ### R3. Minor and major updates (Claude)
 
-Claude reads the release notes and the diff and puts its assessment into a comment.
+Patches go in unread; minors are checked. For every minor or major update which R2 does
+not cover, Spring Boot, Quarkus and the BPMS included:
 
-Merged without asking when green, if the update is one of these:
+1. The build and all tests must pass. A red build goes to R4.
+2. Claude (Opus) reads the release notes and the diff and looks for what our code should
+   change too: deprecations, new defaults, renamed keys, new options. Those changes go
+   into a fix pull request on `main`, after which Renovate rebases its own.
+3. Claude writes the assessment into a comment on the pull request.
+4. When nothing is left to change, Claude merges. A breaking change, a new required
+   configuration or a change in behaviour which users would notice goes to a human.
 
-- a Maven or npm build plugin;
-- a test library;
-- a build tool, such as the JDK distribution or a GitHub action.
+The stop list (R1) is checked before all of this.
 
-All other updates, mostly runtime dependencies, are merged only if Claude finds no
-breaking change, no new required configuration and no change in behaviour which users
-would notice. Otherwise Claude asks.
-
-Renovate itself still merges patch updates only. It builds, but it reads no release
-notes, so minor updates wait for a worker which does.
+Renovate builds, but it reads no release notes. So it merges only what R2 names, and every
+other minor waits for a worker which reads them.
 
 ### R4. Red pull requests (Claude)
 
@@ -248,8 +273,7 @@ issue. Otherwise nobody is notified.
 The overview lists:
 
 1. What needs a human: questions from workers, blocked pull requests, reviews waiting
-   for a maintainer, runs waiting for approval. Once a week also every stop list entry
-   without a review date (see [STOP-LIST.md](STOP-LIST.md)).
+   for a maintainer, runs waiting for approval.
 2. The project boards: per board, the items in Backlog, Ready, In Progress and Review,
    and among them
    - items longer than 5 working days in In Progress or Review;
@@ -259,6 +283,29 @@ The overview lists:
    stories.
 4. Red runs which are still red.
 5. Drift from B5 and new upstream releases from U.
+
+## W. Weekly report (Script)
+
+Trigger: the last hour before the weekly limit of the Claude subscription starts again.
+A script asks for the usage every hour and writes the report when the time has come. If
+the usage cannot be read, the report is written on Monday at 6:00 Vienna time instead
+and says so.
+
+One issue in this repository, "Weekly report until YYYY-MM-DD", label `weekly-report`. It
+lists:
+
+1. How much of the week's limit of the Claude subscription was used, in percent. This
+   shows whether the subscription still fits.
+2. Every stop list entry without a review date, with the question whether it stays and
+   until when.
+3. The week in numbers: runs rerun after an infrastructure failure, and more as the later
+   stages add their work.
+
+It goes to Slack if it has a question from part 2, if the usage is 80 % or more, or if
+the usage could not be read.
+
+The usage is read from the endpoint Claude Code's `/usage` reads. Anthropic does not
+document it, so it may change without notice; then the report falls back to Monday.
 
 ---
 
@@ -311,6 +358,23 @@ repository will rarely change.
 *To be proven: GitHub does not document whether enabling through the API resets the 60
 days. Check 2 makes sure we find out before a schedule stays off.*
 
+### When the subscription is not enough
+
+A worker which hits the limit of the Claude subscription stops, does not retry, and
+leaves a line in the open daily overview. The task waits for the next run after the
+limit starts again. A hit limit is never a red build.
+
+If the weekly report shows 80 % or more for several weeks, in this order:
+
+1. Do less with Claude. Move more of the work to scripts, give simple tasks to Sonnet,
+   lower `--max-turns`, and run less often.
+2. Take a bigger plan, for example Max 20x instead of Max 5x, or buy extra usage for the
+   subscription, if Anthropic offers it for the plan.
+3. Move single heavy tasks to the API with their own key and budget.
+
+The interactive sessions use the same subscription. Their share is part of the weekly
+figure.
+
 ### L. Limits (Script)
 
 Every worker paces its calls to the GitHub API. No `gh run watch`; waiting loops poll
@@ -360,7 +424,8 @@ is kept in the comment on GitHub, so later runs find its thread.
 
 ## Rollout
 
-1. Daily overview (O) and reruns of infrastructure failures (B1).
+1. Daily overview (O), weekly report (W), reruns of infrastructure failures (B1) and
+   keeping the schedules alive (K, steps 1 and 2).
 2. Periodic builds at night (B2) and merging leftover patch updates (R2, R6).
 3. Renovate assessment and fixes (R1, R3, R4, R5).
 4. Issues from users (I).

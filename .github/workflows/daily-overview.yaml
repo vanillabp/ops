@@ -1,0 +1,81 @@
+# Task O of OPERATIONS.md: the daily overview as an issue here, and a Slack summary if a human has something to do.
+name: Daily overview
+
+on:
+  schedule:
+    - cron: '30 4 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: daily-overview
+
+permissions:
+  contents: read
+
+jobs:
+  overview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - id: vanillabp
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.OPS_APP_ID }}
+          private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
+          owner: vanillabp
+      - id: blueprints
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.OPS_APP_ID }}
+          private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
+          owner: vanillabp-blueprints
+      - id: phactum
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.OPS_APP_ID }}
+          private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
+          owner: Phactum
+          repositories: mongodb-changesets
+
+      - name: Collect the data
+        env:
+          GH_TOKEN_VANILLABP: ${{ steps.vanillabp.outputs.token }}
+          GH_TOKEN_BLUEPRINTS: ${{ steps.blueprints.outputs.token }}
+          GH_TOKEN_PHACTUM: ${{ steps.phactum.outputs.token }}
+        run: bin/gather-overview.sh data
+
+      - uses: ./.github/actions/claude
+
+      # Claude gets the collected files and no GitHub token; it can only read and write files.
+      # Simple work, so Sonnet.
+      - name: Write the overview
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          mkdir -p out
+          claude -p "$(cat prompts/daily-overview.md)" \
+            --model sonnet \
+            --max-turns 40 \
+            --permission-mode acceptEdits \
+            --allowedTools "Read,Write,Glob,Grep" \
+            --disallowedTools "Bash,WebFetch,WebSearch"
+
+      - name: Publish the overview
+        env:
+          GH_TOKEN_VANILLABP: ${{ steps.vanillabp.outputs.token }}
+          GH_TOKEN_BLUEPRINTS: ${{ steps.blueprints.outputs.token }}
+          GH_TOKEN_PHACTUM: ${{ steps.phactum.outputs.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL_ID: ${{ vars.SLACK_CHANNEL_ID }}
+        run: bin/publish-overview.sh out
+
+      - name: Keep the collected data
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: daily-overview
+          path: |
+            data
+            out
+          retention-days: 14
