@@ -56,6 +56,14 @@ jq --arg limit "$(date -u -d '-7 days' +%FT%TZ)" '[.[] | {
   }]' "$out/projects.raw.json" > "$out/boards.json"
 rm "$out/projects.raw.json"
 
+# The table of the boards, rendered here so that it looks the same every day
+{
+  echo "| Project | Backlog | Ready | In progress | In review |"
+  echo "|---------|--------:|------:|------------:|----------:|"
+  jq -r '.[] | "| [\(.project)](\(.url)) | \(.counts.Backlog) | \(.counts.Ready) | \(.counts["In progress"]) | \(.counts["In review"]) |"' "$out/boards.json"
+  jq -r '"| **All** | \(map(.counts.Backlog) | add) | \(map(.counts.Ready) | add) | \(map(.counts["In progress"]) | add) | \(map(.counts["In review"]) | add) |"' "$out/boards.json"
+} > "$out/boards-table.md"
+
 # Open pull requests, red runs on the default branch and runs waiting for approval, per repository
 : > "$out/pull-requests.jsonl"
 : > "$out/renovate-pull-requests.jsonl"

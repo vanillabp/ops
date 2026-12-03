@@ -38,15 +38,16 @@ section 1, which says "Nothing" when it is empty.
    - Renovate pull requests which are neither blocked nor new and wait for a check of a
      minor update (task R3), as one line each.
    - Draft pull requests.
-3. **Project boards.** A table with one row per project from `boards.json`, linked by its
-   `url`: Backlog, Ready, In progress, In review. Below that, by name and link, the
-   `longInProgressOrReview` and `readyWithoutAcceptanceCriteria` items, if any.
+3. **Project boards.** Write only the line `<!-- boards -->` where the table belongs; the
+   workflow puts the table from `boards-table.md` there. Below that, by name and link, the
+   `longInProgressOrReview` and `readyWithoutAcceptanceCriteria` items of `boards.json`,
+   if any.
 4. **Done by the workers since yesterday.** From the comments in
    `previous-overview.json`. One line each.
 5. **Still red.** The runs in `red-runs.jsonl`, with repository, workflow and since when.
 6. **Limits.** One line with the remaining API quota, only if under 20 %.
 
-Use no tables wider than five columns and no emoji. Write both files in plain, full English
+Write no tables yourself, and no emoji. Write both files in plain, full English
 sentences or list items, not in caveman style: people read them.
 
 ## `out/slack.txt`: the Slack summary
