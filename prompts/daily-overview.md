@@ -8,6 +8,8 @@ All input is in the directory `data/`:
   acceptance criteria. Already counted; take the numbers as they are.
 - `pull-requests.jsonl`: every open pull request of every repository, except Renovate's.
 - `renovate-pull-requests.jsonl`: every open pull request of Renovate.
+- `issues.jsonl`: every open issue of every repository. `fromCheck` is true for issues a
+  check opened (a worker takes those); the others are issues of people.
 - `red-runs.jsonl`: per repository and workflow, the newest completed run on the default
   branch, if it failed.
 - `runs-waiting-for-approval.jsonl`: runs which wait for a maintainer to approve them.
@@ -29,6 +31,7 @@ section 1, which says "Nothing" when it is empty.
    back by the stop list never belong here: holding them back is the rule working, not
    work for anybody.
    - Pull requests by people, not by bots, which are not drafts and wait for a review.
+   - Issues of people (`fromCheck` false) opened in the last 24 hours (`createdAt`).
    - Runs waiting for approval.
    - Workflows of vanillabp/ops whose state is not `active`.
 2. **Waiting.**
@@ -38,6 +41,9 @@ section 1, which says "Nothing" when it is empty.
    - Renovate pull requests which are neither blocked nor new and wait for a check of a
      minor update (task R3), as one line each.
    - Draft pull requests.
+   - Issues of checks (`fromCheck` true), one line each with repository and title. Say
+     for each whether a worker comment in `previous-overview.json` mentions it.
+   - Issues of people older than 24 hours: only their number per repository.
 3. **Project boards.** Write only the line `<!-- boards -->` where the table belongs; the
    workflow puts the table from `boards-table.md` there. Below that, by name and link, the
    `longInProgressOrReview` and `readyWithoutAcceptanceCriteria` items of `boards.json`,

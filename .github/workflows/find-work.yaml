@@ -1,0 +1,47 @@
+# Looks for an issue of a check or a red run which needs a Claude worker, and starts one.
+# No AI here; Claude runs only in the worker it starts. See "Workers" in OPERATIONS.md.
+# During the day only: the night belongs to the periodic builds.
+name: Find work for a worker
+
+on:
+  schedule:
+    - cron: '20,50 5-19 * * 1-5'
+  workflow_dispatch:
+
+concurrency:
+  group: find-work
+
+permissions:
+  contents: read
+
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - id: vanillabp
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.OPS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
+          owner: vanillabp
+      - id: blueprints
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.OPS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
+          owner: vanillabp-blueprints
+      - id: phactum
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.OPS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
+          owner: Phactum
+          repositories: mongodb-changesets
+      - name: Start at most one worker
+        env:
+          GH_TOKEN_VANILLABP: ${{ steps.vanillabp.outputs.token }}
+          GH_TOKEN_BLUEPRINTS: ${{ steps.blueprints.outputs.token }}
+          GH_TOKEN_PHACTUM: ${{ steps.phactum.outputs.token }}
+        run: bin/find-work.sh

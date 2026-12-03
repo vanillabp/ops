@@ -9,12 +9,14 @@ step by step, automates it.
 
 ## What runs
 
-| Workflow                      | When                                                                     | Task |
-|-------------------------------|--------------------------------------------------------------------------|------|
-| Rerun infrastructure failures | every 15 minutes                                                         | B1   |
-| Daily overview                | every morning, 5:30 Vienna                                               | O    |
-| Weekly report                 | the hour before the weekly limit of the Claude subscription starts again | W    |
-| Keep the schedules alive      | every night                                                              | K    |
+| Workflow                      | When                                                                     | Task    |
+|-------------------------------|--------------------------------------------------------------------------|---------|
+| Rerun infrastructure failures | every 15 minutes                                                         | B1      |
+| Daily overview                | every morning, 5:30 Vienna                                               | O       |
+| Weekly report                 | the hour before the weekly limit of the Claude subscription starts again | W       |
+| Find work for a worker        | every 30 minutes on working days, 6:20 to 20:50 Vienna                   | Workers |
+| Worker                        | started by "Find work for a worker" or by hand                           | Workers |
+| Keep the schedules alive      | every night                                                              | K       |
 
 The workflows act as the GitHub App `vanillabp-ops`. Settings of this repository:
 
@@ -26,4 +28,4 @@ The workflows act as the GitHub App `vanillabp-ops`. Settings of this repository
 | `SLACK_BOT_TOKEN`         | secret   | The token of the Slack bot                     |
 | `SLACK_CHANNEL_ID`        | variable | The id of the VanillaBP Slack channel          |
 
-`bin/rerun-infra-failures.sh` with `DRY_RUN=1` only prints what it would rerun.
+`bin/rerun-infra-failures.sh` and `bin/find-work.sh` with `DRY_RUN=1` only print what they would do.

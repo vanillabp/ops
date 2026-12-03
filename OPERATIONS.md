@@ -258,6 +258,28 @@ does not answer is a documentation gap and becomes a story too.
 
 ---
 
+## Workers
+
+A worker is one Claude run (Opus) for one target. The workflow "Find work for a worker"
+looks every 30 minutes on working days from 6:20 to 20:50 Vienna time, without AI, and
+starts the workflow "Worker" for the first target it finds. It starts none while a worker
+is busy, so workers run one at a time.
+
+| Kind          | Target                                                                                                                           |
+|---------------|----------------------------------------------------------------------------------------------------------------------------------|
+| `check-issue` | An open issue a check opened (author github-actions, or label `client-configuration`), with no open pull request which closes it |
+| `red-run`     | The newest run of a workflow on the default branch is red, and was rerun already or failed more than two hours ago (B3)          |
+
+A target goes to a worker at most once in seven days. The label `ops-hold` on an issue keeps
+it away from the workers, for example while the maintainer decides.
+
+The worker runs in a checkout of `vanillabp/development-workspace` with the target
+repository inside it (see "When Claude runs"). It follows the prompt in `prompts/` for its
+kind: it opens a pull request, reruns a run once, adds a story, or asks on the issue. It
+never merges, closes or cancels anything, and calls `bin/wait-idle.sh` before every push.
+Its result goes as a comment on the open daily overview issue, and to Slack if a human has
+to act.
+
 ## O. Daily overview (Claude)
 
 Trigger: every morning.
@@ -426,10 +448,11 @@ is kept in the comment on GitHub, so later runs find its thread.
 ## Rollout
 
 1. Daily overview (O), weekly report (W), reruns of infrastructure failures (B1) and
-   keeping the schedules alive (K, steps 1 and 2).
-2. Periodic builds at night (B2) and merging leftover patch updates (R2, R6).
-3. Renovate assessment and fixes (R1, R3, R4, R5).
-4. Issues from users (I).
-5. The further tasks.
+   keeping the schedules alive (K, steps 1 and 2). Running.
+2. Workers for issues of checks and for red runs (B3), brought forward. Running.
+3. Periodic builds at night (B2) and merging leftover patch updates (R2, R6).
+4. Renovate assessment and fixes (R1, R3, R4, R5).
+5. Issues from users (I).
+6. The further tasks.
 
 Each stage runs two weeks before the next one starts.
