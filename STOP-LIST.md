@@ -24,3 +24,7 @@ names it once; it is not reported again until the list changes.
 
 Only a maintainer adds, lifts or moves an entry. The review date is when we look at the
 entry again, for example because of a security fix only available in the blocked line.
+
+An entry whose review date is "open" is asked about once a week in the daily overview:
+should it stay, and until when? That question counts as work for a human, so that day's
+overview goes to Slack.

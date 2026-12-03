@@ -237,7 +237,8 @@ if a human has something to do. Otherwise it is written to the summary page of t
 workflow run and nobody is notified. It lists:
 
 1. What needs a human: questions from workers, blocked pull requests, reviews waiting
-   for a maintainer, runs waiting for approval.
+   for a maintainer, runs waiting for approval. Once a week also every stop list entry
+   without a review date (see [STOP-LIST.md](STOP-LIST.md)).
 2. The project boards: per board, the items in Backlog, Ready, In Progress and Review,
    and among them
    - items longer than 5 working days in In Progress or Review;
