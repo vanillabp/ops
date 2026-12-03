@@ -18,6 +18,9 @@ The rule: whatever can be decided by looking at a status, a version number or a 
 is done by a script. Claude is used where reading and judging is needed. A human decides
 what the rules below send to a human.
 
+GitHub is the record of everything: reports, questions and answers live there. Slack only
+points to GitHub, as a convenience; nothing is lost if a Slack message is missed.
+
 ## Sources of truth
 
 Every worker follows these, in this order:
@@ -42,6 +45,7 @@ heading (see [Asking a human](#asking-a-human)).
 | Merge a green pull request (merge commit only)  | yes, patch updates | yes, by the rules below |                             |
 | Delete the head branch of a merged pull request | yes                | yes                     |                             |
 | Add or move items in a GitHub project           | yes                | yes                     |                             |
+| Close the previous daily overview issue         | yes                | yes                     |                             |
 | Close a pull request or an issue                |                    |                         | yes                         |
 | Cancel a run                                    |                    |                         | yes                         |
 | Delete a branch whose pull request was merged   | yes                | yes                     |                             |
@@ -232,9 +236,16 @@ does not answer is a documentation gap and becomes a story too.
 
 Trigger: every morning.
 
-One report. It goes to the VanillaBP Slack channel only if part 1 has an entry, that is,
-if a human has something to do. Otherwise it is written to the summary page of the
-workflow run and nobody is notified. It lists:
+One report, written as an issue in this repository with the title
+"Daily overview YYYY-MM-DD" and the label `daily-overview`. The new issue replaces the
+one of the day before, which is closed with a link to its successor. So there is always
+exactly one open overview, and the closed ones are the history.
+
+If part 1 has an entry, that is, if a human has something to do, a short message goes to
+the VanillaBP Slack channel as well: one line per item of part 1 and the link to the
+issue. Otherwise nobody is notified.
+
+The overview lists:
 
 1. What needs a human: questions from workers, blocked pull requests, reviews waiting
    for a maintainer, runs waiting for approval. Once a week also every stop list entry
@@ -283,8 +294,9 @@ after a human's OK.
 ### K. Keep the schedules alive (Script, daily)
 
 In a public repository GitHub disables scheduled workflows after 60 days without
-activity in the repository. Workflow runs, their summaries and Slack messages do not
-count as activity, and this repository will rarely change.
+activity in the repository. Workflow runs and Slack messages do not count as activity.
+Whether the daily overview issues do is not documented, and the files of this
+repository will rarely change.
 
 1. A daily workflow enables every scheduled workflow of this repository again through
    the API (`PUT /repos/vanillabp/ops/actions/workflows/{id}/enable`, `GITHUB_TOKEN`
@@ -309,9 +321,12 @@ whether the Claude subscription ran into its limits.
 
 ## Asking a human
 
-A worker asks with a message in the VanillaBP Slack channel. The message names the
-repository, the issue or pull request with its link, the decision or rule concerned, and
-the question. The same question is also commented on the issue or pull request.
+A worker asks with a comment on the issue or pull request concerned. The comment names
+the decision or rule concerned and the question. Questions which belong to no issue or
+pull request go into the open daily overview issue.
+
+A short message in the VanillaBP Slack channel points to that comment: repository, one
+line of the question, and the link.
 
 The answer can be given in either place:
 
