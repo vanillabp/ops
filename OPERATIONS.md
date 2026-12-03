@@ -280,6 +280,22 @@ Delete branches whose pull request was merged, without asking. List the other st
 branches, such as old `sync/*` branches of closed pull requests; those are deleted only
 after a human's OK.
 
+### K. Keep the schedules alive (Script, daily)
+
+In a public repository GitHub disables scheduled workflows after 60 days without
+activity in the repository. Workflow runs, their summaries and Slack messages do not
+count as activity, and this repository will rarely change.
+
+1. A daily workflow enables every scheduled workflow of this repository again through
+   the API (`PUT /repos/vanillabp/ops/actions/workflows/{id}/enable`, `GITHUB_TOKEN`
+   with `actions: write`). It never commits to keep the repository alive.
+2. The daily overview checks the state of every workflow. One in the state
+   `disabled_inactivity` or `disabled_manually` counts as work for a human, so that
+   day's overview goes to Slack.
+
+*To be proven: GitHub does not document whether enabling through the API resets the 60
+days. Check 2 makes sure we find out before a schedule stays off.*
+
 ### L. Limits (Script)
 
 Every worker paces its calls to the GitHub API. No `gh run watch`; waiting loops poll
@@ -294,10 +310,17 @@ A worker asks with a message in the VanillaBP Slack channel. The message names t
 repository, the issue or pull request with its link, the decision or rule concerned, and
 the question. The same question is also commented on the issue or pull request.
 
-The answer can be given in either place: as a reply in the Slack thread of the question,
-or as a comment on the issue or pull request. Slack does not notify the workers; each
-scheduled run reads the replies of the open questions' threads first. So an answer takes
-effect with the next run, not at once.
+The answer can be given in either place:
+
+- As a comment on the issue or pull request. The `issue_comment` event starts the worker
+  for that question at once.
+- As a reply in the Slack thread of the question. Every question ends with "Please reply
+  in this thread", because only a thread reply belongs to one question for sure. Slack
+  does not notify the workers. A script without AI looks for new replies every 15
+  minutes, on working days from 7:00 to 20:00 Vienna time, with `conversations.replies`
+  on the threads of the open questions. Only when it finds a new reply does it start the
+  worker for that question with `workflow_dispatch`. GitHub starts scheduled runs late at
+  busy times, so in practice a Slack answer is picked up within 15 to 30 minutes.
 
 Without an answer the question repeats in every daily overview. Nothing is done about it
 in the meantime.
