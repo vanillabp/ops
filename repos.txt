@@ -22,3 +22,4 @@ vanillabp/renovate-config
 vanillabp/business-cockpit-module-kit
 vanillabp-blueprints/blueprints
 vanillabp/ops
+Phactum/mongodb-changesets

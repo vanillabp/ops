@@ -90,7 +90,8 @@ business-cockpit-process-engine-api-adapter, business-cockpit-operaton-adapter,
 business-cockpit-cibseven-adapter.
 
 Others: vanillabp-blueprints/blueprints, skills, renovate-config, design-system,
-development-workspace.
+development-workspace, and Phactum/mongodb-changesets, which the Business Cockpit uses for
+its database changesets.
 
 Changes travel in this order: platform, adapters, Business Cockpit, blueprints. A stage
 builds only after the snapshots of the stage before are published. An adapter fix is

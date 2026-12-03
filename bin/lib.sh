@@ -1,7 +1,7 @@
 # Shared helpers of the scripts in bin/. Sourced, not run.
 #
 # The GitHub App has one installation per organisation, and each installation has its
-# own token: GH_TOKEN_VANILLABP and GH_TOKEN_BLUEPRINTS.
+# own token: GH_TOKEN_VANILLABP, GH_TOKEN_BLUEPRINTS and GH_TOKEN_PHACTUM.
 
 ops_root="$(CDPATH= cd -- "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -12,6 +12,7 @@ repos() {
 token_for() {
   case "$1" in
     vanillabp-blueprints/*) echo "$GH_TOKEN_BLUEPRINTS" ;;
+    Phactum/*) echo "${GH_TOKEN_PHACTUM:?}" ;;
     *) echo "$GH_TOKEN_VANILLABP" ;;
   esac
 }
