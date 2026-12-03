@@ -292,14 +292,30 @@ whether the Claude subscription ran into its limits.
 
 A worker asks with a message in the VanillaBP Slack channel. The message names the
 repository, the issue or pull request with its link, the decision or rule concerned, and
-the question. The same question is also commented on the issue or pull request, so the
-answer can be given there too.
+the question. The same question is also commented on the issue or pull request.
+
+The answer can be given in either place: as a reply in the Slack thread of the question,
+or as a comment on the issue or pull request. Slack does not notify the workers; each
+scheduled run reads the replies of the open questions' threads first. So an answer takes
+effect with the next run, not at once.
 
 Without an answer the question repeats in every daily overview. Nothing is done about it
 in the meantime.
 
-*Open: the Slack channel needs an incoming webhook; its URL becomes the secret
-`SLACK_WEBHOOK_URL` of this repository.*
+### Slack setup
+
+The Slack app "VanillaBP Ops" posts as a bot. It is invited to the channel and has no
+event subscriptions.
+
+| Setting            | Kind of setting     | Holds                           |
+|--------------------|---------------------|---------------------------------|
+| `SLACK_BOT_TOKEN`  | Repository secret   | The bot token (`xoxb-...`)      |
+| `SLACK_CHANNEL_ID` | Repository variable | The id of the VanillaBP channel |
+
+The bot's scopes: `chat:write` to post, `channels:history` and `groups:history` to read
+the replies, `channels:read` and `groups:read` to look up the channel. Posting uses
+`chat.postMessage`; replies are read with `conversations.replies`. The `ts` of a question
+is kept in the comment on GitHub, so later runs find its thread.
 
 ## Rollout
 
