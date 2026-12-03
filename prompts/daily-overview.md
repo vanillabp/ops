@@ -3,10 +3,11 @@ You write today's daily overview of the VanillaBP repositories, task O of OPERAT
 All input is in the directory `data/`:
 
 - `today.json`: the date and the weekday.
-- `projects.json`: the open items of every project board with status, the time the status
-  was set (`statusSince`), and for items in Ready whether their body has acceptance
-  criteria (`hasAcceptanceCriteria`).
-- `pull-requests.jsonl`: every open pull request of every repository.
+- `boards.json`: per project board the number of items per status, the items in In
+  progress or In review for more than 5 working days, and the items in Ready without
+  acceptance criteria. Already counted; take the numbers as they are.
+- `pull-requests.jsonl`: every open pull request of every repository, except Renovate's.
+- `renovate-pull-requests.jsonl`: every open pull request of Renovate.
 - `red-runs.jsonl`: per repository and workflow, the newest completed run on the default
   branch, if it failed.
 - `runs-waiting-for-approval.jsonl`: runs which wait for a maintainer to approve them.
@@ -25,22 +26,27 @@ request, issue, item and run. Leave a section out if it has nothing to say, exce
 section 1, which says "Nothing" when it is empty.
 
 1. **Needs a human.** Everything a maintainer has to do or decide:
-   - Renovate pull requests blocked by the stop list. Check the title and the updated
-     dependency against STOP-LIST.md, including the indirect case. Name the entry.
+   - Renovate pull requests blocked by the stop list which were opened in the last 24
+     hours (`createdAt`). Check the title and the updated dependency against STOP-LIST.md,
+     including the indirect case. Name the entry and link each pull request. The older
+     blocked ones are known; they go into section 2 as one line per entry.
    - Pull requests by people, not by bots, which are not drafts and wait for a review.
    - Runs waiting for approval.
    - Workflows of vanillabp/ops whose state is not `active`.
-2. **Project boards.** Per project with open items, how many items are in Backlog, Ready,
-   In progress and In review. Below that, by name and link:
-   - items in In progress or In review for more than 5 working days (`statusSince`);
-   - items in Ready whose `hasAcceptanceCriteria` is false;
-   - draft pull requests.
-3. **Done by the workers since yesterday.** From the comments in
+2. **Waiting.**
+   - Per stop list entry one line: how many Renovate pull requests it holds back. No list.
+   - Renovate pull requests which are neither blocked nor new and wait for a check of a
+     minor update (task R3), as one line each.
+   - Draft pull requests.
+3. **Project boards.** A table with one row per project from `boards.json`, linked by its
+   `url`: Backlog, Ready, In progress, In review. Below that, by name and link, the
+   `longInProgressOrReview` and `readyWithoutAcceptanceCriteria` items, if any.
+4. **Done by the workers since yesterday.** From the comments in
    `previous-overview.json`. One line each.
-4. **Still red.** The runs in `red-runs.jsonl`, with repository, workflow and since when.
-5. **Limits.** One line with the remaining API quota, only if under 20 %.
+5. **Still red.** The runs in `red-runs.jsonl`, with repository, workflow and since when.
+6. **Limits.** One line with the remaining API quota, only if under 20 %.
 
-Use no tables wider than four columns and no emoji. Write both files in plain, full English
+Use no tables wider than five columns and no emoji. Write both files in plain, full English
 sentences or list items, not in caveman style: people read them.
 
 ## `out/slack.txt`: the Slack summary

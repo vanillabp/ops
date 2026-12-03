@@ -22,7 +22,7 @@ jobs:
       - id: vanillabp
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.OPS_APP_ID }}
+          client-id: ${{ vars.OPS_APP_CLIENT_ID }}
           private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
           owner: vanillabp
       - name: Write the report if it is time

@@ -21,19 +21,19 @@ jobs:
       - id: vanillabp
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.OPS_APP_ID }}
+          client-id: ${{ vars.OPS_APP_CLIENT_ID }}
           private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
           owner: vanillabp
       - id: blueprints
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.OPS_APP_ID }}
+          client-id: ${{ vars.OPS_APP_CLIENT_ID }}
           private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
           owner: vanillabp-blueprints
       - id: phactum
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.OPS_APP_ID }}
+          client-id: ${{ vars.OPS_APP_CLIENT_ID }}
           private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
           owner: Phactum
           repositories: mongodb-changesets
