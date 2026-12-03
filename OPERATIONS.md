@@ -120,17 +120,18 @@ mergeable pull requests of these kinds older than a day are merged.
 
 ### R3. Minor and major updates (Claude)
 
-Claude reads the release notes and the diff and puts its assessment into a comment.
+Patches go in unread; minors are checked. For every minor or major update which R2 does
+not cover, Spring Boot, Quarkus and the BPMS included:
 
-Merged without asking when green, if the update is one of these:
+1. The build and all tests must pass. A red build goes to R4.
+2. Claude (Opus) reads the release notes and the diff and looks for what our code should
+   change too: deprecations, new defaults, renamed keys, new options. Those changes go
+   into a fix pull request on `main`, after which Renovate rebases its own.
+3. Claude writes the assessment into a comment on the pull request.
+4. When nothing is left to change, Claude merges. A breaking change, a new required
+   configuration or a change in behaviour which users would notice goes to a human.
 
-- a Maven or npm build plugin;
-- a test library;
-- a build tool, such as the JDK distribution or a GitHub action.
-
-All other updates, mostly runtime dependencies, are merged only if Claude finds no
-breaking change, no new required configuration and no change in behaviour which users
-would notice. Otherwise Claude asks.
+The stop list (R1) is checked before all of this.
 
 Renovate builds, but it reads no release notes. So it merges only what R2 names, and every
 other minor waits for a worker which reads them.
