@@ -45,8 +45,11 @@ open_overview() {
   gh_as vanillabp/ops issue list -R vanillabp/ops -l daily-overview -s open --json number --jq '.[0].number // empty'
 }
 
+# summary <line>: writes the line to the log and to the summary page of the run
 summary() {
-  echo "$*" >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"
+  echo "$*"
+  [ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "$*" >> "$GITHUB_STEP_SUMMARY"
+  return 0
 }
 
 # slack_post <text>: posts to the VanillaBP channel; a failure is a warning, not an error
