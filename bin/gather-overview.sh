@@ -67,6 +67,7 @@ rm "$out/projects.raw.json"
 # Open pull requests, red runs on the default branch and runs waiting for approval, per repository
 : > "$out/pull-requests.jsonl"
 : > "$out/renovate-pull-requests.jsonl"
+: > "$out/issues.jsonl"
 : > "$out/red-runs.jsonl"
 : > "$out/runs-waiting-for-approval.jsonl"
 for repo in $(repos); do
@@ -79,6 +80,15 @@ for repo in $(repos); do
     --json number,title,url,createdAt,mergeStateStatus \
     --jq ".[] | . + {repository: \"$repo\"}" \
     >> "$out/renovate-pull-requests.jsonl" 2>/dev/null
+
+  # Open issues, without the Dependency Dashboard of Renovate. "fromCheck" marks the ones a check
+  # opened; they are what the workers take.
+  [ "$repo" != vanillabp/ops ] && gh_as "$repo" issue list -R "$repo" --state open --limit 100 \
+    --json number,title,url,author,labels,createdAt \
+    --jq ".[] | select(.author.login != \"app/renovate\") | (.labels | map(.name)) as \$labels
+          | {repository: \"$repo\", number, title, url, author: .author.login, labels: \$labels, createdAt,
+             fromCheck: (.author.login == \"app/github-actions\" or (\$labels | index(\"client-configuration\") != null))}" \
+    >> "$out/issues.jsonl" 2>/dev/null
 
   default=$(gh_as "$repo" api "repos/$repo" --jq .default_branch 2>/dev/null)
   gh_as "$repo" api "repos/$repo/actions/runs?branch=$default&status=completed&per_page=100" \

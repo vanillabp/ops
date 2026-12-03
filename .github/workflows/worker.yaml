@@ -1,0 +1,144 @@
+# Task B3 and the issues of checks, see "Workers" in OPERATIONS.md. Started by find-work.yaml
+# for one target at a time; a person can start it by hand too. Claude (Opus) works in a
+# checkout of vanillabp/development-workspace with the target repository inside it.
+name: Worker
+run-name: "Worker ${{ inputs.kind }} ${{ inputs.repository }}${{ inputs.kind == 'check-issue' && '#' || ':' }}${{ inputs.target }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: check-issue or red-run
+        required: true
+        type: choice
+        options: [check-issue, red-run]
+      repository:
+        description: owner/name of the repository
+        required: true
+      target:
+        description: the issue number, or the workflow id of the red run
+        required: true
+      url:
+        description: the link of the issue or of the red run
+        required: true
+
+concurrency:
+  group: worker
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  work:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: ops
+
+      - id: target
+        name: Name the owner of the target
+        env:
+          REPOSITORY: ${{ inputs.repository }}
+        run: |
+          echo "owner=${REPOSITORY%%/*}" >> "$GITHUB_OUTPUT"
+          echo "name=${REPOSITORY#*/}" >> "$GITHUB_OUTPUT"
+      - id: repo-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.OPS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
+          owner: ${{ steps.target.outputs.owner }}
+          repositories: ${{ steps.target.outputs.name }}
+      - id: vanillabp
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.OPS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
+          owner: vanillabp
+      - id: blueprints
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.OPS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
+          owner: vanillabp-blueprints
+      - id: phactum
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.OPS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
+          owner: Phactum
+          repositories: mongodb-changesets
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Put Maven 3.9 on the PATH
+        env:
+          VERSION: 3.9.16
+        run: |
+          curl -fsSL --retry 9 --retry-all-errors -o "$RUNNER_TEMP/maven.tar.gz" \
+            "https://archive.apache.org/dist/maven/maven-3/$VERSION/binaries/apache-maven-$VERSION-bin.tar.gz"
+          tar -xzf "$RUNNER_TEMP/maven.tar.gz" -C "$HOME"
+          echo "$HOME/apache-maven-$VERSION/bin" >> "$GITHUB_PATH"
+
+      - id: claude
+        uses: ./ops/.github/actions/claude
+        with:
+          workspace: 'true'
+
+      - name: Check out the target repository inside the workspace
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ inputs.repository }}
+          token: ${{ steps.repo-token.outputs.token }}
+          path: workspace/${{ steps.target.outputs.name }}
+
+      - name: Commit as the GitHub App
+        working-directory: workspace/${{ steps.target.outputs.name }}
+        run: |
+          git config user.name "vanillabp-ops[bot]"
+          git config user.email "364468302+vanillabp-ops[bot]@users.noreply.github.com"
+
+      - name: Work on it
+        working-directory: ${{ steps.claude.outputs.directory }}
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          GH_TOKEN: ${{ steps.repo-token.outputs.token }}
+          GH_TOKEN_VANILLABP: ${{ steps.vanillabp.outputs.token }}
+          GH_TOKEN_BLUEPRINTS: ${{ steps.blueprints.outputs.token }}
+          GH_TOKEN_PHACTUM: ${{ steps.phactum.outputs.token }}
+          KIND: ${{ inputs.kind }}
+          REPOSITORY: ${{ inputs.repository }}
+          TARGET: ${{ inputs.target }}
+          ISSUE_URL: ${{ inputs.url }}
+          RUN_URL: ${{ inputs.url }}
+          OPS_DIR: ${{ github.workspace }}/ops
+          REPO_DIR: ${{ github.workspace }}/workspace/${{ steps.target.outputs.name }}
+          OUT_DIR: ${{ github.workspace }}/out
+        run: |
+          mkdir -p "$OUT_DIR"
+          prompt=$(envsubst '$REPOSITORY $TARGET $ISSUE_URL $RUN_URL $OPS_DIR $REPO_DIR $OUT_DIR' \
+            < "$OPS_DIR/prompts/worker-$KIND.md")
+          claude -p "$prompt" \
+            --model opus \
+            --max-turns 250 \
+            --permission-mode acceptEdits \
+            --allowedTools "Bash,Read,Write,Edit,Glob,Grep,WebFetch" \
+            --add-dir "$OPS_DIR" "$OUT_DIR"
+
+      - name: Record the result
+        if: always()
+        working-directory: ops
+        env:
+          GH_TOKEN_VANILLABP: ${{ steps.vanillabp.outputs.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL_ID: ${{ vars.SLACK_CHANNEL_ID }}
+          KIND: ${{ inputs.kind }}
+          REPOSITORY: ${{ inputs.repository }}
+          URL: ${{ inputs.url }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bin/record-worker-result.sh "${{ github.workspace }}/out/result.md"

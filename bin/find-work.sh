@@ -1,0 +1,82 @@
+#!/bin/bash
+# Finds the next thing which needs a Claude worker and starts the workflow "Worker" for it.
+# At most one per call, and none while a worker is busy, so the workers run one at a time.
+#
+#   check-issue  an open issue which a check opened (author github-actions, or the label
+#                client-configuration), with no open pull request which closes it
+#   red-run      the newest run of a workflow on the default branch is red, and it was rerun
+#                already or failed more than two hours ago, so task B1 had its chance
+#
+# A target is not given to a worker twice within seven days. The label ops-hold keeps an issue
+# away from the workers, for example while the maintainer decides.
+#
+# DRY_RUN=1 only prints what it would start.
+set -uo pipefail
+. "$(dirname "$0")/lib.sh"
+
+ops() { gh_as vanillabp/ops "$@"; }
+
+busy_workers=$(ops run list -R vanillabp/ops -w worker.yaml -L 20 --json status \
+  --jq '[.[] | select(.status != "completed")] | length')
+if [ "${busy_workers:-0}" -gt 0 ]; then
+  summary "A worker is busy; nothing started."
+  exit 0
+fi
+
+recent=$(ops run list -R vanillabp/ops -w worker.yaml -L 200 --json displayTitle,createdAt \
+  --jq ".[] | select(.createdAt > \"$(date -u -d '-7 days' +%FT%TZ)\") | .displayTitle")
+taken() { grep -qxF "Worker $1 $2" <<< "$recent"; }
+
+start() {
+  if [ -n "${DRY_RUN:-}" ]; then
+    summary "Would start a worker: $1 $2 $3 ($4)"
+    exit 0
+  fi
+  ops workflow run worker.yaml -R vanillabp/ops -f kind="$1" -f repository="$2" -f target="$3" -f url="$4"
+  summary "Started a worker: $1 $2 $3 ($4)"
+  exit 0
+}
+
+closing_prs() {
+  local owner=${1%/*} name=${1#*/}
+  gh_as "$1" api graphql -F owner="$owner" -F name="$name" -F number="$2" -f query='
+    query($owner: String!, $name: String!, $number: Int!) {
+      repository(owner: $owner, name: $name) { issue(number: $number) {
+        closedByPullRequestsReferences(first: 5, includeClosedPrs: false) { totalCount } } } }' \
+    --jq '.data.repository.issue.closedByPullRequestsReferences.totalCount' 2>/dev/null
+}
+
+# 1. Issues which a check opened
+for repo in $(repos); do
+  [ "$repo" = vanillabp/ops ] && continue
+  issues=$(gh_as "$repo" issue list -R "$repo" --state open --limit 100 --json number,url,author,labels \
+    --jq '.[] | (.labels | map(.name)) as $labels
+          | select(.author.login == "app/github-actions" or ($labels | index("client-configuration")))
+          | select($labels | index("ops-hold") | not)
+          | "\(.number) \(.url)"' 2>/dev/null)
+  while read -r number url; do
+    [ -n "$number" ] || continue
+    taken check-issue "$repo#$number" && continue
+    [ "$(closing_prs "$repo" "$number")" = 0 ] || continue
+    start check-issue "$repo" "$number" "$url"
+  done <<< "$issues"
+done
+
+# 2. Red runs on the default branch
+limit=$(date -u -d '-2 hours' +%FT%TZ)
+for repo in $(repos); do
+  [ "$repo" = vanillabp/ops ] && continue
+  default=$(gh_as "$repo" api "repos/$repo" --jq .default_branch 2>/dev/null) || continue
+  runs=$(gh_as "$repo" api "repos/$repo/actions/runs?branch=$default&status=completed&per_page=100" \
+    --jq "[.workflow_runs[]] | group_by(.workflow_id)[] | max_by(.created_at)
+          | select(.conclusion == \"failure\" or .conclusion == \"timed_out\")
+          | select(.run_attempt > 1 or .updated_at < \"$limit\")
+          | \"\(.workflow_id) \(.html_url)\"" 2>/dev/null)
+  while read -r workflow url; do
+    [ -n "$workflow" ] || continue
+    taken red-run "$repo:$workflow" && continue
+    start red-run "$repo" "$workflow" "$url"
+  done <<< "$runs"
+done
+
+summary "Nothing for a worker."
