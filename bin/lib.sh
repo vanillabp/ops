@@ -1,0 +1,64 @@
+# Shared helpers of the scripts in bin/. Sourced, not run.
+#
+# The GitHub App has one installation per organisation, and each installation has its
+# own token: GH_TOKEN_VANILLABP and GH_TOKEN_BLUEPRINTS.
+
+ops_root="$(CDPATH= cd -- "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+repos() {
+  grep -v '^#' "$ops_root/repos.txt" | grep .
+}
+
+token_for() {
+  case "$1" in
+    vanillabp-blueprints/*) echo "$GH_TOKEN_BLUEPRINTS" ;;
+    *) echo "$GH_TOKEN_VANILLABP" ;;
+  esac
+}
+
+# gh_as <owner/repo> <gh arguments...>: runs gh with the token of the repository's organisation
+gh_as() {
+  local repo=$1
+  shift
+  GH_TOKEN="$(token_for "$repo")" gh "$@"
+}
+
+# busy: prints the first repository with a run queued or in progress, and fails if there is none.
+# The runs of this repository are left out, because the caller is one of them.
+busy() {
+  local repo count
+  for repo in $(repos); do
+    [ "$repo" = vanillabp/ops ] && continue
+    count=$(gh_as "$repo" api "repos/$repo/actions/runs?per_page=20" \
+      --jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress")] | length' 2>/dev/null)
+    if [ "${count:-0}" -gt 0 ]; then
+      echo "$repo"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# open_overview: prints the number of the open daily overview issue, or nothing
+open_overview() {
+  gh_as vanillabp/ops issue list -R vanillabp/ops -l daily-overview -s open --json number --jq '.[0].number // empty'
+}
+
+summary() {
+  echo "$*" >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"
+}
+
+# slack_post <text>: posts to the VanillaBP channel; a failure is a warning, not an error
+slack_post() {
+  local answer
+  answer=$(jq -n --arg channel "$SLACK_CHANNEL_ID" --arg text "$1" '{channel: $channel, text: $text, unfurl_links: false}' \
+    | curl -sS https://slack.com/api/chat.postMessage \
+        -H "Authorization: Bearer $SLACK_BOT_TOKEN" \
+        -H 'Content-Type: application/json; charset=utf-8' \
+        --data @-)
+  if [ "$(jq -r .ok <<< "$answer")" = true ]; then
+    summary "Posted to Slack."
+  else
+    echo "::warning title=Slack message not sent::$(jq -r .error <<< "$answer")"
+  fi
+}

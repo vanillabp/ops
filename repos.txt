@@ -1,0 +1,24 @@
+# Repositories the workers look after. One per line; lines starting with # are ignored.
+vanillabp/design-system
+vanillabp/camunda8-adapter
+vanillabp/gruelbox-phase-two-outbox
+vanillabp/hazelcast-shared-election-cache
+vanillabp/operaton-adapter
+vanillabp/maven-release-parent
+vanillabp/cibseven-adapter
+vanillabp/camunda7-adapter
+vanillabp/adapter-platform-integration
+vanillabp/spi-for-java
+vanillabp/development-workspace
+vanillabp/business-cockpit
+vanillabp/skills
+vanillabp/business-cockpit-camunda8-adapter
+vanillabp/business-cockpit-cibseven-adapter
+vanillabp/business-cockpit-operaton-adapter
+vanillabp/business-cockpit-process-engine-api-adapter
+vanillabp/business-cockpit-camunda7-adapter
+vanillabp/process-engine-api-adapter
+vanillabp/renovate-config
+vanillabp/business-cockpit-module-kit
+vanillabp-blueprints/blueprints
+vanillabp/ops

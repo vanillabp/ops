@@ -1,0 +1,25 @@
+# Task K of OPERATIONS.md: GitHub disables scheduled workflows of a public repository after
+# 60 days without activity. This enables them again every day, without a commit.
+name: Keep the schedules alive
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  enable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Enable every workflow of this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows" --jq '.workflows[].id'); do
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$id/enable"
+          done
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows" --jq '.workflows[] | "\(.state)  \(.name)"' >> "$GITHUB_STEP_SUMMARY"

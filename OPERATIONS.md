@@ -248,8 +248,7 @@ issue. Otherwise nobody is notified.
 The overview lists:
 
 1. What needs a human: questions from workers, blocked pull requests, reviews waiting
-   for a maintainer, runs waiting for approval. Once a week also every stop list entry
-   without a review date (see [STOP-LIST.md](STOP-LIST.md)).
+   for a maintainer, runs waiting for approval.
 2. The project boards: per board, the items in Backlog, Ready, In Progress and Review,
    and among them
    - items longer than 5 working days in In Progress or Review;
@@ -259,6 +258,29 @@ The overview lists:
    stories.
 4. Red runs which are still red.
 5. Drift from B5 and new upstream releases from U.
+
+## W. Weekly report (Script)
+
+Trigger: the last hour before the weekly limit of the Claude subscription starts again.
+A script asks for the usage every hour and writes the report when the time has come. If
+the usage cannot be read, the report is written on Monday at 6:00 Vienna time instead
+and says so.
+
+One issue in this repository, "Weekly report until YYYY-MM-DD", label `weekly-report`. It
+lists:
+
+1. How much of the week's limit of the Claude subscription was used, in percent, and the
+   five-hour limit at that moment. This shows whether the subscription still fits.
+2. Every stop list entry without a review date, with the question whether it stays and
+   until when.
+3. The week in numbers: runs rerun after an infrastructure failure, and more as the later
+   stages add their work.
+
+It goes to Slack if it has a question from part 2, if the usage is 80 % or more, or if
+the usage could not be read.
+
+The usage is read from the endpoint Claude Code's `/usage` reads. Anthropic does not
+document it, so it may change without notice; then the report falls back to Monday.
 
 ---
 
@@ -311,6 +333,25 @@ repository will rarely change.
 *To be proven: GitHub does not document whether enabling through the API resets the 60
 days. Check 2 makes sure we find out before a schedule stays off.*
 
+### When the subscription is not enough
+
+A worker which hits the limit of the Claude subscription stops, does not retry, and
+leaves a line in the open daily overview. The task waits for the next run after the
+limit starts again. A hit limit is never a red build.
+
+If the weekly report shows 80 % or more for several weeks, in this order:
+
+1. Do less with Claude. Move more of the work to scripts, use Sonnet or Haiku where the
+   task allows it, lower `--max-turns`, and run less often.
+2. Spread the work. The five-hour limit fills up when everything runs at once; the
+   periodic work runs at night anyway.
+3. Take a bigger plan, for example Max 20x instead of Max 5x, or buy extra usage for the
+   subscription, if Anthropic offers it for the plan.
+4. Move single heavy tasks to the API with their own key and budget.
+
+The interactive sessions use the same subscription. Their share is part of the weekly
+figure.
+
 ### L. Limits (Script)
 
 Every worker paces its calls to the GitHub API. No `gh run watch`; waiting loops poll
@@ -360,7 +401,8 @@ is kept in the comment on GitHub, so later runs find its thread.
 
 ## Rollout
 
-1. Daily overview (O) and reruns of infrastructure failures (B1).
+1. Daily overview (O), weekly report (W), reruns of infrastructure failures (B1) and
+   keeping the schedules alive (K, steps 1 and 2).
 2. Periodic builds at night (B2) and merging leftover patch updates (R2, R6).
 3. Renovate assessment and fixes (R1, R3, R4, R5).
 4. Issues from users (I).
