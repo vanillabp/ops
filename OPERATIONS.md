@@ -112,10 +112,11 @@ Claude checks the indirect case as described in [STOP-LIST.md](STOP-LIST.md). A 
 pull request stays open, gets a comment naming the stop list entry, and is named once in
 the daily overview.
 
-### R2. Patch updates (Script)
+### R2. What Renovate merges by itself (Script)
 
-The Renovate preset merges these by itself. The script only catches what Renovate left:
-green, mergeable patch pull requests older than a day are merged.
+The preset `vanillabp/renovate-config` merges patch updates, and minors of build plugins,
+test libraries and GitHub Actions. The script only catches what Renovate left: green,
+mergeable pull requests of these kinds older than a day are merged.
 
 ### R3. Minor and major updates (Claude)
 
@@ -131,8 +132,8 @@ All other updates, mostly runtime dependencies, are merged only if Claude finds 
 breaking change, no new required configuration and no change in behaviour which users
 would notice. Otherwise Claude asks.
 
-Renovate itself still merges patch updates only. It builds, but it reads no release
-notes, so minor updates wait for a worker which does.
+Renovate builds, but it reads no release notes. So it merges only what R2 names, and every
+other minor waits for a worker which reads them.
 
 ### R4. Red pull requests (Claude)
 
