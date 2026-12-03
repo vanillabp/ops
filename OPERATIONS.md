@@ -1,0 +1,303 @@
+# Operations playbook
+
+Draft. This file lists the work which comes up again and again around the VanillaBP
+repositories. For every task it says what starts it, what is done, who does it and
+when a human decides. Automation is built from this file, task by task.
+
+## Who does the work
+
+Every task is done by one of three kinds of worker.
+
+| Worker | What it is                                                                 | Costs                             |
+|--------|----------------------------------------------------------------------------|-----------------------------------|
+| Script | A plain GitHub Actions workflow in this repository; no AI                  | Nothing; public runners are free  |
+| Claude | Claude Code, started by `anthropics/claude-code-action` or a scheduled run | The VanillaBP Claude subscription |
+| Human  | A maintainer                                                               | Time                              |
+
+The rule: whatever can be decided by looking at a status, a version number or a log line
+is done by a script. Claude is used where reading and judging is needed. A human decides
+what the rules below send to a human.
+
+## Sources of truth
+
+Every worker follows these, in this order:
+
+1. The project goals and the `DECISIONS.md` of the repository concerned.
+2. [STOP-LIST.md](STOP-LIST.md).
+3. This playbook.
+
+If an issue, a pull request or a task asks for something which breaks one of them, the
+worker does not do it. It asks a human and names the decision or rule by its number or
+heading (see [Asking a human](#asking-a-human)).
+
+## What a worker may do
+
+| Action                                          | Script             | Claude                  | Only with a human's OK      |
+|-------------------------------------------------|--------------------|-------------------------|-----------------------------|
+| Rerun a failed run                              | yes                | yes                     |                             |
+| Approve a run which waits for approval          |                    | yes                     | for first-time contributors |
+| Comment on issues and pull requests             | yes                | yes                     |                             |
+| Open a pull request                             |                    | yes                     |                             |
+| Push to a pull request branch of its own        |                    | yes                     |                             |
+| Merge a green pull request (merge commit only)  | yes, patch updates | yes, by the rules below |                             |
+| Delete the head branch of a merged pull request | yes                | yes                     |                             |
+| Add or move items in a GitHub project           | yes                | yes                     |                             |
+| Close a pull request or an issue                |                    |                         | yes                         |
+| Cancel a run                                    |                    |                         | yes                         |
+| Delete any other branch                         |                    |                         | yes                         |
+| Release, tag, deploy to Maven Central or npm    |                    |                         | yes                         |
+| Change the stop list or a `DECISIONS.md` entry  |                    |                         | yes                         |
+| Push to `main`, force push                      | never              | never                   | never                       |
+
+## Repositories
+
+Platform: spi-for-java, adapter-platform-integration, maven-release-parent,
+hazelcast-shared-election-cache, gruelbox-phase-two-outbox.
+
+Adapters: camunda7-adapter, camunda8-adapter, process-engine-api-adapter, and the forks
+operaton-adapter and cibseven-adapter.
+
+Business Cockpit: business-cockpit, business-cockpit-module-kit and the adapters
+business-cockpit-camunda7-adapter, business-cockpit-camunda8-adapter,
+business-cockpit-process-engine-api-adapter, business-cockpit-operaton-adapter,
+business-cockpit-cibseven-adapter.
+
+Others: vanillabp-blueprints/blueprints, skills, renovate-config, design-system,
+development-workspace.
+
+Changes travel in this order: platform, adapters, Business Cockpit, blueprints. A stage
+builds only after the snapshots of the stage before are published. An adapter fix is
+checked against its Business Cockpit counterpart.
+
+The forks take Camunda 7 code and dependency updates only through
+`bin/sync-from-camunda7.sh`, never by their own changes.
+
+---
+
+## R. Renovate pull requests
+
+Trigger: Renovate opens or updates a pull request.
+
+### R1. Check against the stop list (Script, Claude for indirect cases)
+
+The script checks the direct case: is a listed dependency raised to a blocked version?
+Claude checks the indirect case as described in [STOP-LIST.md](STOP-LIST.md). A blocked
+pull request stays open, gets a comment naming the stop list entry, and is named once in
+the daily overview.
+
+### R2. Patch updates (Script)
+
+The Renovate preset merges these by itself. The script only catches what Renovate left:
+green, mergeable patch pull requests older than a day are merged.
+
+### R3. Minor and major updates (Claude)
+
+Claude reads the release notes and the diff and puts its assessment into a comment.
+
+Merged without asking when green, if the update is one of these:
+
+- a Maven or npm build plugin;
+- a test library;
+- a build tool, such as the JDK distribution or a GitHub action.
+
+All other updates, mostly runtime dependencies, are merged only if Claude finds no
+breaking change, no new required configuration and no change in behaviour which users
+would notice. Otherwise Claude asks.
+
+*Open: is this list right? It changes the current rule "minor updates are never merged
+without an OK", so it becomes a decision once agreed.*
+
+### R4. Red pull requests (Claude)
+
+1. Rerun once if the failure is a 429, a 502 or another infrastructure error (see B1).
+2. If the failure is real, find out whether the repository has to change.
+3. The fix goes into a separate pull request on `main`, not into the Renovate branch.
+   Renovate stops maintaining a branch somebody else pushed to. Once the fix is merged,
+   Renovate rebases its pull request by itself.
+4. If the fix needs a change which would break a decision or the stop list, ask.
+
+In the forks Renovate pull requests are not fixed. They resolve themselves with the next
+sync from camunda7-adapter.
+
+### R5. Camunda 8 client and engine updates (Claude)
+
+1. Run the client API check of camunda8-adapter and read its result.
+2. Every new builder option of the client becomes an adapter configuration key. Every
+   read is recorded in `camunda8-client-read.properties`.
+3. The protobuf pin belongs to camunda8-adapter only, never to the Business Cockpit BOM.
+4. Alpha lines stay out of the pull request checks. The GA lines are watched one by one.
+5. After the merge, business-cockpit-camunda8-adapter follows.
+
+If all of this passes without doubt, merge. Otherwise open a story in the project with
+what was found.
+
+### R6. Merging (Script and Claude)
+
+- Always with a merge commit, never squash or rebase.
+- One merge per repository at a time. The next merge waits for the green `main` run of
+  the previous one, found by its merge commit.
+- The head branch is deleted after the merge.
+
+---
+
+## B. Builds
+
+### B1. Rerun infrastructure failures (Script)
+
+Trigger: a run ends red.
+
+The script reads the failed jobs and their annotations and sorts the failure:
+
+| Kind                          | Recognised by                                     | Action                       |
+|-------------------------------|---------------------------------------------------|------------------------------|
+| 429 from Maven Central or npm | `429`, `Too Many Requests` in the log             | Rerun after 30 minutes, once |
+| 502 or 503 from GitHub        | `502`, `503`, `Bad Gateway` in the log            | Rerun after 5 minutes, once  |
+| Runner lost                   | `The runner has received a shutdown signal`, etc. | Rerun once                   |
+| Anything else                 |                                                   | Hand over to Claude (B3)     |
+
+Reruns happen one at a time across all repositories. A rerun right after a 429 makes
+Maven Central's block longer.
+
+### B2. Serialize scheduled builds across repositories (Script)
+
+Nightly builds, freshness checks and syncs are started by one scheduler in this
+repository instead of a `schedule` trigger in each repository. It starts the next
+workflow only when no run is queued or running in any of the repositories above.
+
+*Open: pull request and push builds stay unserialized. Should they wait as well?*
+
+### B3. Real failures (Claude)
+
+A run which is still red after one rerun, or red for a reason B1 does not know:
+
+1. Read the log and find the cause.
+2. Flaky test: rerun once more, then report it in the daily overview.
+3. Real failure: open a fix pull request, or a story if the fix is bigger.
+
+### B4. Fork syncs (Script, Claude for conflicts)
+
+- A sync pull request waiting with `action_required` gets its run approved.
+- An open `generated` pull request with conflicts blocks the nightly sync. Claude resolves
+  the conflicts on a new sync branch.
+- Sync pull requests are merged with a merge commit.
+
+### B5. Runner and tool drift (Script)
+
+The daily overview names changes of the runner image, the JDK on the runner and the
+versions of `actions/setup-java` and similar actions, before they turn builds red.
+
+---
+
+## I. Issues, pull requests and discussions from users
+
+Trigger: somebody outside the maintainers opens an issue, a pull request or a discussion.
+
+### I1. First answer (Claude)
+
+A short, friendly answer within a day: we have seen it and look into it. No promises
+about dates.
+
+Security reports are not discussed in public. Claude asks the reporter to use a private
+security advisory and tells a maintainer.
+
+Spam and off-topic posts are marked, not answered.
+
+### I2. Bugs (Claude)
+
+1. Reproduce the bug with a test.
+2. If the fix does not change the public API, open a pull request with the test and the
+   fix. "No API change" is checked by a tool against the last release, not by guessing.
+3. If it changes the API, or the fix is bigger, open a story in the project which links
+   the issue.
+4. If the bug also exists in VanillaBP 1, ask whether it is fixed there too.
+
+### I3. Feature requests and questions (Claude)
+
+Feature requests become stories in the project, linked from the issue. Questions are
+answered from the documentation; the answer links the page. A question the documentation
+does not answer is a documentation gap and becomes a story too.
+
+### I4. Pull requests from contributors (Claude, Human)
+
+- Runs of first-time contributors are approved by a human.
+- Claude reviews against the conventions and decisions of the repository and comments.
+- A human merges.
+
+---
+
+## O. Daily overview (Claude)
+
+Trigger: every morning.
+
+One report, posted to the place agreed in [Asking a human](#asking-a-human). It lists:
+
+1. What needs a human: questions from workers, blocked pull requests, reviews waiting
+   for a maintainer, runs waiting for approval.
+2. The project boards: per board, the items in Backlog, Ready, In Progress and Review,
+   and among them
+   - items longer than 5 working days in In Progress or Review;
+   - items in Ready without acceptance criteria;
+   - draft pull requests.
+3. What the workers did since the last report: merges, reruns, answers, pull requests,
+   stories.
+4. Red runs which are still red.
+5. Drift from B5 and new upstream releases from U.
+
+---
+
+## Further tasks
+
+### S. Security (Claude, weekly)
+
+Read Dependabot alerts and secret scanning alerts of all repositories. A fix only
+available in a blocked line is a reason to review the stop list entry; Claude asks.
+
+### U. Upstream releases (Script, weekly)
+
+Watch new releases and end-of-life dates of Camunda 7 and 8, Operaton, CIB seven, Spring
+Boot and Quarkus. Report when a Camunda 8 line should enter or leave the build matrix.
+
+### P. Release preparation (Claude, Human)
+
+When a release is planned: raise versions, write release notes, align the wiki and
+READMEs, update the blueprint index. The deployment to Maven Central is done by a human
+with Maven 3.9.16.
+
+### D. Documentation follow-up (Claude)
+
+After a feature is merged, check whether the wiki, the skills in `vanillabp/skills` and
+the blueprints need the change too. Every story also adapts the blueprints.
+
+### C. Clean-up (Script, weekly)
+
+List stale branches: merged head branches which were not deleted, old `sync/*` branches.
+They are deleted only after a human's OK.
+
+### L. Limits (Script)
+
+Every worker paces its calls to the GitHub API. No `gh run watch`; waiting loops poll
+every two minutes at most. The daily overview names the remaining GitHub API quota and
+whether the Claude subscription ran into its limits.
+
+---
+
+## Asking a human
+
+*Open: where does a worker ask?* Options:
+
+- a comment on the issue or pull request which mentions the maintainer;
+- a section in the daily overview;
+- a Slack message.
+
+*Open: what happens without an answer?* Proposal: the question repeats in every daily
+overview; nothing is done in the meantime.
+
+## Rollout
+
+1. Daily overview (O) and reruns of infrastructure failures (B1).
+2. Serialized scheduled builds (B2) and merging leftover patch updates (R2, R6).
+3. Renovate assessment and fixes (R1, R3, R4, R5).
+4. Issues from users (I).
+5. The further tasks.
+
+Each stage runs two weeks before the next one starts.
