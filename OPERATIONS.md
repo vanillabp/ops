@@ -292,6 +292,9 @@ count as activity, and this repository will rarely change.
 2. The daily overview checks the state of every workflow. One in the state
    `disabled_inactivity` or `disabled_manually` counts as work for a human, so that
    day's overview goes to Slack.
+3. Checks 1 and 2 run in this repository and stop with it. So a repository with
+   frequent commits, such as adapter-platform-integration, checks the state of this
+   repository's workflows in its own nightly build and posts to Slack if they are off.
 
 *To be proven: GitHub does not document whether enabling through the API resets the 60
 days. Check 2 makes sure we find out before a schedule stays off.*
