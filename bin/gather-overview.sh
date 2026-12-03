@@ -6,23 +6,22 @@ set -uo pipefail
 out=${1:?directory}
 mkdir -p "$out"
 
-# Project boards of both organisations, with the status of every item and when it was set
-project_query='query($org: String!, $cursor: String) {
+# Project boards of both organisations, with the status of every item and when it was set.
+# A board has more than 100 items with the done ones, so the items are read page by page.
+items_query='query($org: String!, $number: Int!, $endCursor: String) {
   organization(login: $org) {
-    projectsV2(first: 30) {
-      nodes {
-        number title url closed
-        items(first: 100, after: $cursor) {
-          nodes {
-            type
-            status: fieldValueByName(name: "Status") {
-              ... on ProjectV2ItemFieldSingleSelectValue { name updatedAt }
-            }
-            content {
-              ... on DraftIssue { title body updatedAt }
-              ... on Issue { title body url state updatedAt repository { nameWithOwner } }
-              ... on PullRequest { title body url state isDraft updatedAt repository { nameWithOwner } }
-            }
+    projectV2(number: $number) {
+      items(first: 100, after: $endCursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          type
+          status: fieldValueByName(name: "Status") {
+            ... on ProjectV2ItemFieldSingleSelectValue { name updatedAt }
+          }
+          content {
+            ... on DraftIssue { title body }
+            ... on Issue { title body url repository { nameWithOwner } }
+            ... on PullRequest { title body url isDraft repository { nameWithOwner } }
           }
         }
       }
@@ -30,27 +29,48 @@ project_query='query($org: String!, $cursor: String) {
   }
 }'
 for org in vanillabp vanillabp-blueprints; do
-  gh_as "$org/x" api graphql -f query="$project_query" -F org="$org" \
-    --jq '[.data.organization.projectsV2.nodes[] | select(.closed | not) | {
-      project: .title, url,
-      items: [.items.nodes[] | select(.status.name != "Done") | {
+  gh_as "$org/x" api graphql -F org="$org" \
+    -f query='query($org: String!) { organization(login: $org) { projectsV2(first: 50) { nodes { number title url closed } } } }' \
+    --jq '.data.organization.projectsV2.nodes[] | select(.closed | not) | "\(.number)\t\(.url)\t\(.title)"' |
+  while IFS=$'\t' read -r number url title; do
+    gh_as "$org/x" api graphql --paginate -F org="$org" -F number="$number" -f query="$items_query" \
+      --jq '.data.organization.projectV2.items.nodes[] | select(.status.name != "Done") | {
         status: .status.name, statusSince: .status.updatedAt, type,
         title: .content.title, url: .content.url, repository: .content.repository.nameWithOwner,
         isDraft: .content.isDraft,
         hasAcceptanceCriteria: (if .status.name == "Ready" then (.content.body // "" | test("(^|\\n)#+ *(done when|acceptance criteria)"; "i")) else null end)
-      }]
-    } | select(.items | length > 0)]'
-done | jq -s 'add' > "$out/projects.json"
+      }' | jq -s --arg project "$title" --arg url "$url" '{project: $project, url: $url, items: .} | select(.items | length > 0)'
+  done
+done | jq -s '.' > "$out/projects.raw.json"
+
+# Count by script, so the overview does not count by reading: per project the items per status,
+# the items in progress or in review for more than 5 working days (7 calendar days), and the
+# items in Ready without "Done when" or "Acceptance criteria"
+jq --arg limit "$(date -u -d '-7 days' +%FT%TZ)" '[.[] | {
+    project, url,
+    counts: (reduce ("Backlog", "Ready", "In progress", "In review") as $s ({}; .[$s] = 0)
+             + (.items | group_by(.status) | map({(.[0].status // "No status"): length}) | add // {})),
+    longInProgressOrReview: [.items[] | select((.status == "In progress" or .status == "In review") and .statusSince < $limit)
+                             | {title, url, status, statusSince}],
+    readyWithoutAcceptanceCriteria: [.items[] | select(.status == "Ready" and .hasAcceptanceCriteria == false) | {title, url}]
+  }]' "$out/projects.raw.json" > "$out/boards.json"
+rm "$out/projects.raw.json"
 
 # Open pull requests, red runs on the default branch and runs waiting for approval, per repository
 : > "$out/pull-requests.jsonl"
+: > "$out/renovate-pull-requests.jsonl"
 : > "$out/red-runs.jsonl"
 : > "$out/runs-waiting-for-approval.jsonl"
 for repo in $(repos); do
-  gh_as "$repo" pr list -R "$repo" --state open --limit 100 \
+  gh_as "$repo" pr list -R "$repo" --state open --limit 100 --search "-author:app/renovate" \
     --json number,title,url,author,isDraft,createdAt,updatedAt,reviewDecision,mergeStateStatus,labels \
     --jq ".[] | . + {repository: \"$repo\", author: .author.login, labels: [.labels[].name]}" \
     >> "$out/pull-requests.jsonl" 2>/dev/null
+
+  gh_as "$repo" pr list -R "$repo" --state open --limit 100 --author app/renovate \
+    --json number,title,url,createdAt,mergeStateStatus \
+    --jq ".[] | . + {repository: \"$repo\"}" \
+    >> "$out/renovate-pull-requests.jsonl" 2>/dev/null
 
   default=$(gh_as "$repo" api "repos/$repo" --jq .default_branch 2>/dev/null)
   gh_as "$repo" api "repos/$repo/actions/runs?branch=$default&status=completed&per_page=100" \
