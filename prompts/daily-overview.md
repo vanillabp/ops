@@ -30,7 +30,9 @@ section 1, which says "Nothing" when it is empty.
 1. **Needs a human.** Only what a maintainer has to do or decide now. Pull requests held
    back by the stop list never belong here: holding them back is the rule working, not
    work for anybody.
-   - Pull requests by people, not by bots, which are not drafts and wait for a review.
+   - Pull requests which are not drafts and wait for a review: those of people, and those of
+     the ops workers (author `app/vanillabp-ops`), which always need a maintainer to review and
+     merge them. Name the author.
    - Issues of people (`fromCheck` false) opened in the last 24 hours (`createdAt`).
    - Runs waiting for approval.
    - Workflows of vanillabp/ops whose state is not `active`.
