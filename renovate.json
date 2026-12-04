@@ -1,0 +1,30 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>vanillabp/renovate-config"],
+  "timezone": "Europe/Vienna",
+  "customManagers": [
+    {
+      "description": "Claude Code is installed with npm inside the composite action, which no built-in manager reads.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/actions/claude/action\\.yaml$/"],
+      "matchStrings": ["npm install -g @anthropic-ai/claude-code@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "@anthropic-ai/claude-code",
+      "datasourceTemplate": "npm"
+    },
+    {
+      "description": "The worker downloads Maven by its version number.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/worker\\.yaml$/"],
+      "matchStrings": ["VERSION: (?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "org.apache.maven:apache-maven",
+      "datasourceTemplate": "maven"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "All VanillaBP repositories stay on Maven 3.9: the Central Portal rejects the bundles Maven 3.10 builds, and Quarkus tests cannot read its repository records. The worker builds those repositories, so it stays on 3.9 too.",
+      "matchPackageNames": ["org.apache.maven:apache-maven"],
+      "allowedVersions": "<3.10"
+    }
+  ]
+}
