@@ -130,8 +130,11 @@ not cover, Spring Boot, Quarkus and the BPMS included:
 2. Claude (Opus) reads the release notes and the diff and looks for what our code should
    change too: deprecations, new defaults, renamed keys, new options. Those changes go
    into a fix pull request on `main`, after which Renovate rebases its own.
-3. Claude writes the assessment into a comment on the pull request.
-4. When nothing is left to change, Claude merges. A breaking change, a new required
+3. Every issue a check of the repository opened for this update (a new setting, a new
+   client option, a changed API) is answered before the merge: a new key, or an entry
+   which says why users do not need it. The answer goes into the same fix pull request.
+4. Claude writes the assessment into a comment on the pull request.
+5. When nothing is left to change, Claude merges. A breaking change, a new required
    configuration or a change in behaviour which users would notice goes to a human.
 
 The stop list (R1) is checked before all of this.
