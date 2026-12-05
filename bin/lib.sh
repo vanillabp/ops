@@ -52,15 +52,18 @@ summary() {
   return 0
 }
 
-# slack_post <text>: posts to the VanillaBP channel; a failure is a warning, not an error
+# slack_post <text>: posts to the VanillaBP channel; a failure is a warning, not an error.
+# Leaves the ts of the message in SLACK_TS, the handle of its thread.
 slack_post() {
   local answer
+  SLACK_TS=""
   answer=$(jq -n --arg channel "$SLACK_CHANNEL_ID" --arg text "$1" '{channel: $channel, text: $text, unfurl_links: false}' \
     | curl -sS https://slack.com/api/chat.postMessage \
         -H "Authorization: Bearer $SLACK_BOT_TOKEN" \
         -H 'Content-Type: application/json; charset=utf-8' \
         --data @-)
   if [ "$(jq -r .ok <<< "$answer")" = true ]; then
+    SLACK_TS=$(jq -r .ts <<< "$answer")
     summary "Posted to Slack."
   else
     echo "::warning title=Slack message not sent::$(jq -r .error <<< "$answer")"

@@ -9,7 +9,10 @@ push branches and open pull requests. `gh` is logged in with that token.
 1. Read the issue and the comments with `gh issue view`. Read the check which opened it (its
    workflow and script in the repository) to understand what counts as an answer.
 2. Read the repository's `AGENTS.md`, `CONTRIBUTING.md`, `DECISIONS.md` and the files the
-   issue names. Decisions are binding.
+   issue names. Decisions are binding. Look for a story about the same setting in the
+   GitHub project of the repository (`gh project list --owner <org>`, then
+   `gh project item-list <number> --owner <org> --format json`). A story there is a plan the
+   maintainer already made: follow it, or ask if your answer would go against it.
 3. Decide what the issue needs, following the skills which apply (for configuration keys:
    `vanillabp-configuration-model`, `vanillabp-config-validation`, `vanillabp-adapter-building`;
    for Camunda 8: `vanillabp-camunda8`). Usual answers: a new adapter key with validation, tests

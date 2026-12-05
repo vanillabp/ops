@@ -2,6 +2,8 @@
 # Finds the next thing which needs a Claude worker and starts the workflow "Worker" for it.
 # At most one per call, and none while a worker is busy, so the workers run one at a time.
 #
+#   answer       a maintainer answered a worker's question, or commented on a worker's pull
+#                request (see find-answers.sh); comes first
 #   check-issue  an open issue which a check opened (author github-actions, or the label
 #                client-configuration), with no open pull request which closes it
 #   red-run      the newest run of a workflow on the default branch is red, and it was rerun
@@ -45,6 +47,10 @@ closing_prs() {
         closedByPullRequestsReferences(first: 5, includeClosedPrs: false) { totalCount } } } }' \
     --jq '.data.repository.issue.closedByPullRequestsReferences.totalCount' 2>/dev/null
 }
+
+# 0. Answers to the workers
+. "$(dirname "$0")/find-answers.sh"
+find_answers
 
 # 1. Issues which a check opened
 for repo in $(repos); do

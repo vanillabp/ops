@@ -25,6 +25,18 @@ fi
 
 case "$status" in
   needs-human | failed)
-    slack_post "$(printf 'Worker needs a human: %s %s\n%s' "$REPOSITORY" "$status" "$URL")"
+    # point to the question itself if the worker linked it, else to the target
+    question=$(grep -oE 'https://github.com/[^ )]+#issuecomment-[0-9]+' <<< "$text" | head -n 1)
+    slack_post "$(printf 'Worker needs a human: %s %s\n%s\nReply in this thread or on GitHub.' \
+      "$REPOSITORY" "$status" "${question:-$URL}")"
+    # the question remembers its Slack thread, so a reply there can be copied onto the issue
+    if [ -n "$question" ] && [ -n "${SLACK_TS:-}" ]; then
+      qrepo=$(sed -E 's|https://github.com/([^/]+/[^/]+)/.*|\1|' <<< "$question")
+      qid=${question##*issuecomment-}
+      body=$(gh_as "$qrepo" api "repos/$qrepo/issues/comments/$qid" --jq .body 2>/dev/null) \
+        && gh_as "$qrepo" api -X PATCH "repos/$qrepo/issues/comments/$qid" \
+             -f body="$(printf '%s\n\n<!-- slack-ts: %s -->' "$body" "$SLACK_TS")" >/dev/null \
+        && summary "The question remembers its Slack thread."
+    fi
     ;;
 esac
