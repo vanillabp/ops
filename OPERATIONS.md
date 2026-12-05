@@ -473,12 +473,42 @@ is kept in the comment on GitHub, so later runs find its thread.
 
 ## Rollout
 
-1. Daily overview (O), weekly report (W), reruns of infrastructure failures (B1) and
-   keeping the schedules alive (K, steps 1 and 2). Running.
-2. Workers for issues of checks and for red runs (B3), brought forward. Running.
-3. Periodic builds at night (B2) and merging leftover patch updates (R2, R6).
-4. Renovate assessment and fixes (R1, R3, R4, R5).
-5. Issues from users (I).
-6. The further tasks.
+The order in which the tasks are built, and where each stands. This list is the record of
+the rollout: update it in the pull request which changes a task.
 
-Each stage runs two weeks before the next one starts.
+| Task | What                                                                      | Status                                  |
+|------|---------------------------------------------------------------------------|-----------------------------------------|
+| T    | Ticker starts all workflows on time                                       | running                                 |
+| O    | Daily overview, issue plus Slack on change; closes resolved check issues  | running                                 |
+| W    | Weekly report                                                             | running, usage not readable (see below) |
+| B1   | Rerun infrastructure failures                                             | running                                 |
+| K    | Keep the schedules alive, steps 1 and 2                                   | running                                 |
+| B3   | Worker for red runs                                                       | running                                 |
+| -    | Worker for issues of checks                                               | running                                 |
+| -    | Pick up answers to the workers' questions (issue comments, Slack threads) | next                                    |
+| R1   | Comment on Renovate pull requests held back by the stop list              | open                                    |
+| R3   | Worker checks minor updates and merges them                               | open                                    |
+| R4   | Worker fixes red Renovate pull requests by a fix on `main`                | open                                    |
+| R5   | Worker takes Camunda 8 client updates through their steps                 | open                                    |
+| B2   | Periodic builds of all repositories at night, one after the other         | open                                    |
+| R2   | Merge green pull requests Renovate left although it should merge them     | open                                    |
+| L    | A worker which hits the subscription limit stops and notes it             | open                                    |
+| B4   | Fork syncs: approve waiting runs, resolve conflicts of `generated`        | open                                    |
+| B5   | Report changes of the runner image and the JDK                            | open                                    |
+| K    | Step 3, watching this repository's workflows from a busier repository     | open                                    |
+| I    | Issues of users: first answer, fix or story                               | open                                    |
+| S    | Security alerts, weekly                                                   | open                                    |
+| U    | Upstream releases and end of life                                         | open                                    |
+| P    | Release preparation                                                       | open                                    |
+| D    | Documentation follow-up after a feature                                   | open                                    |
+| C    | List stale branches (merged ones are deleted already)                     | open                                    |
+
+Next in this order: answers to the workers' questions, then R1 and R3, then B2 and R2, then
+the issues of users, then the rest.
+
+Known gaps:
+
+- The weekly report cannot read the usage of the subscription: the token from
+  `claude setup-token` lacks the scope `user:profile` the usage endpoint asks for. Until
+  there is a way, the report comes on Monday at 6:00 and says the usage is unknown.
+- The wikis stay out of the workers: a GitHub App cannot push to a wiki.
