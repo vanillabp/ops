@@ -41,8 +41,7 @@ slack=$(mktemp)
   echo "## Claude subscription"
   echo
   if [ -n "$usage" ]; then
-    jq -r '"- Weekly limit used: **\(.sevenDay.utilization | round) %**, starts again \(.sevenDay.resetsAt)",
-           (if .sevenDayOpus != null then "- Weekly limit for Opus used: \(.sevenDayOpus.utilization | round) %" else empty end)' <<< "$usage"
+    jq -r '"- Weekly limit used: **\(.sevenDay.utilization | round) %**, starts again \(.sevenDay.resetsAt)"' <<< "$usage"
     used=$(jq -r '.sevenDay.utilization | round' <<< "$usage")
     if [ "$used" -ge 80 ]; then
       echo
@@ -50,8 +49,18 @@ slack=$(mktemp)
       echo "Claude used $used % of the weekly limit; check whether the subscription still fits" >> "$slack"
     fi
   else
-    echo "The usage could not be read. Anthropic does not document the endpoint which Claude Code's \`/usage\` reads; it may have changed."
+    echo "The usage could not be read: the status line of Claude Code brought no rate limits. See the log of the run."
     echo "The usage of the Claude subscription could not be read" >> "$slack"
+  fi
+  echo
+
+  # the token of the subscription lasts one year; remind a month before it ends
+  if [ -n "${CLAUDE_TOKEN_VALID_UNTIL:-}" ]; then
+    left_days=$(( ( $(date -u -d "$CLAUDE_TOKEN_VALID_UNTIL" +%s) - $(date -u +%s) ) / 86400 ))
+    if [ "$left_days" -le 30 ]; then
+      echo "- The token CLAUDE_CODE_OAUTH_TOKEN ends on $CLAUDE_TOKEN_VALID_UNTIL, in $left_days days. Create a new one with \`claude setup-token\`, set it as the secret, and set the variable CLAUDE_TOKEN_VALID_UNTIL."
+      echo "The Claude token of vanillabp/ops ends in $left_days days; create a new one" >> "$slack"
+    fi
   fi
   echo
 

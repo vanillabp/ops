@@ -352,8 +352,15 @@ lists:
 It goes to Slack if it has a question from part 2, if the usage is 80 % or more, or if
 the usage could not be read.
 
-The usage is read from the endpoint Claude Code's `/usage` reads. Anthropic does not
-document it, so it may change without notice; then the report falls back to Monday.
+The usage comes from the status line of Claude Code, the only documented machine-readable
+source (`rate_limits.seven_day` in the JSON it hands to the status line command). Claude
+Code draws its status line only in an interactive session, so `bin/claude-usage.sh` starts
+one in a pseudo terminal, asks Haiku for one word and stops it. The token of
+`claude setup-token` may not read the endpoint behind `/usage`. If the usage cannot be read,
+the report falls back to Monday.
+
+The token lasts one year. The variable `CLAUDE_TOKEN_VALID_UNTIL` holds its end; from 30
+days before, the weekly report asks for a new one.
 
 ---
 
@@ -503,33 +510,33 @@ is kept in the comment on GitHub, so later runs find its thread.
 The order in which the tasks are built, and where each stands. This list is the record of
 the rollout: update it in the pull request which changes a task.
 
-| Task | What                                                                      | Status                                  |
-|------|---------------------------------------------------------------------------|-----------------------------------------|
-| T    | Ticker starts all workflows on time                                       | running                                 |
-| O    | Daily overview, issue plus Slack on change; closes resolved check issues  | running                                 |
-| W    | Weekly report                                                             | running, usage not readable (see below) |
-| B1   | Rerun infrastructure failures                                             | running                                 |
-| K    | Keep the schedules alive, steps 1 and 2                                   | running                                 |
-| B3   | Worker for red runs                                                       | running                                 |
-| -    | Worker for issues of checks                                               | running                                 |
-| -    | Pick up answers to the workers' questions (issue comments, Slack threads) | running                                 |
-| R1   | Comment on Renovate pull requests held back by the stop list              | running                                 |
-| R3   | Worker checks minor updates and merges them                               | running                                 |
-| R4   | Worker fixes red Renovate pull requests by a fix on `main`                | in R3                                   |
-| R5   | Worker takes Camunda 8 client updates through their steps                 | in R3                                   |
-| B2   | Periodic builds of all repositories at night, one after the other         | open                                    |
-| R2   | Merge green pull requests Renovate left although it should merge them     | open                                    |
-| L    | A worker which hits the subscription limit stops and notes it             | open                                    |
-| B4   | Fork syncs: approve waiting runs, resolve conflicts of `generated`        | open                                    |
-| B5   | Report changes of the runner image and the JDK                            | open                                    |
-| K    | Step 3, watching this repository's workflows from a busier repository     | open                                    |
-| I    | Issues of users: first answer, fix or story                               | open                                    |
-| S    | Security alerts, weekly                                                   | open                                    |
-| U    | Upstream releases and end of life                                         | open                                    |
-| P    | Release preparation                                                       | open                                    |
-| D    | Documentation follow-up after a feature                                   | open                                    |
-| C2   | Delete old runs of this repository                                        | running                                 |
-| C    | List stale branches (merged ones are deleted already)                     | open                                    |
+| Task | What                                                                      | Status  |
+|------|---------------------------------------------------------------------------|---------|
+| T    | Ticker starts all workflows on time                                       | running |
+| O    | Daily overview, issue plus Slack on change; closes resolved check issues  | running |
+| W    | Weekly report                                                             | running |
+| B1   | Rerun infrastructure failures                                             | running |
+| K    | Keep the schedules alive, steps 1 and 2                                   | running |
+| B3   | Worker for red runs                                                       | running |
+| -    | Worker for issues of checks                                               | running |
+| -    | Pick up answers to the workers' questions (issue comments, Slack threads) | running |
+| R1   | Comment on Renovate pull requests held back by the stop list              | running |
+| R3   | Worker checks minor updates and merges them                               | running |
+| R4   | Worker fixes red Renovate pull requests by a fix on `main`                | in R3   |
+| R5   | Worker takes Camunda 8 client updates through their steps                 | in R3   |
+| B2   | Periodic builds of all repositories at night, one after the other         | open    |
+| R2   | Merge green pull requests Renovate left although it should merge them     | open    |
+| L    | A worker which hits the subscription limit stops and notes it             | open    |
+| B4   | Fork syncs: approve waiting runs, resolve conflicts of `generated`        | open    |
+| B5   | Report changes of the runner image and the JDK                            | open    |
+| K    | Step 3, watching this repository's workflows from a busier repository     | open    |
+| I    | Issues of users: first answer, fix or story                               | open    |
+| S    | Security alerts, weekly                                                   | open    |
+| U    | Upstream releases and end of life                                         | open    |
+| P    | Release preparation                                                       | open    |
+| D    | Documentation follow-up after a feature                                   | open    |
+| C2   | Delete old runs of this repository                                        | running |
+| C    | List stale branches (merged ones are deleted already)                     | open    |
 
 Next in this order: B2 and R2, then the issues of users, then the rest. R4 (red Renovate
 pull requests) and R5 (Camunda 8 client updates) are part of R3 now: a red build goes
@@ -537,7 +544,7 @@ through the same steps, and the R3 worker follows the Camunda 8 steps of its ski
 
 Known gaps:
 
-- The weekly report cannot read the usage of the subscription: the token from
-  `claude setup-token` lacks the scope `user:profile` the usage endpoint asks for. Until
-  there is a way, the report comes on Monday at 6:00 and says the usage is unknown.
+- The claude.ai list of sign-ins shows the token of this repository with the location
+  "unknown" and no name; it cannot be named there. This README and the variable
+  `CLAUDE_TOKEN_VALID_UNTIL` are its record.
 - The wikis stay out of the workers: a GitHub App cannot push to a wiki.

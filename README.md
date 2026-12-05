@@ -27,13 +27,14 @@ The workflow "Ticker" starts all the others on their timetable, see task T in OP
 
 The workflows act as the GitHub App `vanillabp-ops`. Settings of this repository:
 
-| Name                      | Kind     | Holds                                          |
-|---------------------------|----------|------------------------------------------------|
-| `OPS_APP_ID`              | variable | The id of the GitHub App                       |
-| `OPS_APP_PRIVATE_KEY`     | secret   | The private key of the GitHub App              |
-| `CLAUDE_CODE_OAUTH_TOKEN` | secret   | The token of the VanillaBP Claude subscription |
-| `SLACK_BOT_TOKEN`         | secret   | The token of the Slack bot                     |
-| `SLACK_CHANNEL_ID`        | variable | The id of the VanillaBP Slack channel          |
+| Name                       | Kind     | Holds                                                                                        |
+|----------------------------|----------|----------------------------------------------------------------------------------------------|
+| `OPS_APP_ID`               | variable | The id of the GitHub App                                                                     |
+| `OPS_APP_PRIVATE_KEY`      | secret   | The private key of the GitHub App                                                            |
+| `CLAUDE_CODE_OAUTH_TOKEN`  | secret   | The token of the VanillaBP Claude subscription, made with `claude setup-token` on 2026-12-03 |
+| `CLAUDE_TOKEN_VALID_UNTIL` | variable | The day that token ends, one year after it was made                                          |
+| `SLACK_BOT_TOKEN`          | secret   | The token of the Slack bot                                                                   |
+| `SLACK_CHANNEL_ID`         | variable | The id of the VanillaBP Slack channel                                                        |
 
 `bin/rerun-infra-failures.sh` and `bin/find-work.sh` with `DRY_RUN=1` only print what they would do.
 
