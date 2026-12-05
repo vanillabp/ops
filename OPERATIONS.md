@@ -359,8 +359,7 @@ one in a pseudo terminal, asks Haiku for one word and stops it. The token of
 `claude setup-token` may not read the endpoint behind `/usage`. If the usage cannot be read,
 the report falls back to Monday.
 
-The token lasts one year. The variable `CLAUDE_TOKEN_VALID_UNTIL` holds its end; from 30
-days before, the weekly report asks for a new one.
+The token lasts one year, see task T2.
 
 ---
 
@@ -407,12 +406,21 @@ on Vienna time:
 | working days from 6:20 to 20:50, every 30 minutes    | Find work for a worker        |
 | every hour at :15                                    | Weekly report                 |
 | 3:00                                                 | Keep the schedules alive      |
+| 8:00                                                 | Token reminder                |
 | 5:30, or as soon as possible until 12:00, once a day | Daily overview                |
 
 A ticker runs for five hours and 45 minutes, just below the six hours a job may run, and
 then starts the next ticker, which waits in the queue and takes over. Its own schedule,
 every two hours, only brings the chain back if it ever breaks. Runners of a public
 repository cost nothing, so the waiting costs nothing either.
+
+### T2. The end of the Claude token (Script, daily)
+
+The token of `claude setup-token` lasts one year. The variable `CLAUDE_TOKEN_VALID_UNTIL`
+holds its end. Every morning at 8:00 the ticker starts "Token reminder"
+(`bin/token-reminder.sh`). From 14 days before the end it posts to Slack once a day how to
+replace the token: a new one with `claude setup-token`, the secret, the variable, and the
+old token removed at claude.ai.
 
 ### K. Keep the schedules alive (Script, daily)
 
@@ -514,6 +522,7 @@ the rollout: update it in the pull request which changes a task.
 |------|---------------------------------------------------------------------------|---------|
 | T    | Ticker starts all workflows on time                                       | running |
 | O    | Daily overview, issue plus Slack on change; closes resolved check issues  | running |
+| T2   | Daily Slack reminder from 14 days before the Claude token ends            | running |
 | W    | Weekly report                                                             | running |
 | B1   | Rerun infrastructure failures                                             | running |
 | K    | Keep the schedules alive, steps 1 and 2                                   | running |

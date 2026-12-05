@@ -15,15 +15,16 @@ step by step, automates it.
 
 The workflow "Ticker" starts all the others on their timetable, see task T in OPERATIONS.md.
 
-| Workflow                      | When                                                                     | Task    |
-|-------------------------------|--------------------------------------------------------------------------|---------|
-| Ticker                        | always; starts the next ticker every 5 hours 45 minutes                  | T       |
-| Rerun infrastructure failures | every 15 minutes                                                         | B1      |
-| Daily overview                | every morning, 5:30 Vienna                                               | O       |
-| Weekly report                 | the hour before the weekly limit of the Claude subscription starts again | W       |
-| Find work for a worker        | every 30 minutes on working days, 6:20 to 20:50 Vienna                   | Workers |
-| Worker                        | started by "Find work for a worker" or by hand                           | Workers |
-| Keep the schedules alive      | every night                                                              | K       |
+| Workflow                      | When                                                                        | Task    |
+|-------------------------------|-----------------------------------------------------------------------------|---------|
+| Ticker                        | always; starts the next ticker every 5 hours 45 minutes                     | T       |
+| Rerun infrastructure failures | every 15 minutes                                                            | B1      |
+| Daily overview                | every morning, 5:30 Vienna                                                  | O       |
+| Weekly report                 | the hour before the weekly limit of the Claude subscription starts again    | W       |
+| Find work for a worker        | every 30 minutes on working days, 6:20 to 20:50 Vienna                      | Workers |
+| Worker                        | started by "Find work for a worker" or by hand                              | Workers |
+| Token reminder                | every morning at 8:00; posts only from 14 days before the Claude token ends | T2      |
+| Keep the schedules alive      | every night                                                                 | K       |
 
 The workflows act as the GitHub App `vanillabp-ops`. Settings of this repository:
 

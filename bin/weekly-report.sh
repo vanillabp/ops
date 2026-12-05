@@ -54,16 +54,6 @@ slack=$(mktemp)
   fi
   echo
 
-  # the token of the subscription lasts one year; remind a month before it ends
-  if [ -n "${CLAUDE_TOKEN_VALID_UNTIL:-}" ]; then
-    left_days=$(( ( $(date -u -d "$CLAUDE_TOKEN_VALID_UNTIL" +%s) - $(date -u +%s) ) / 86400 ))
-    if [ "$left_days" -le 30 ]; then
-      echo "- The token CLAUDE_CODE_OAUTH_TOKEN ends on $CLAUDE_TOKEN_VALID_UNTIL, in $left_days days. Create a new one with \`claude setup-token\`, set it as the secret, and set the variable CLAUDE_TOKEN_VALID_UNTIL."
-      echo "The Claude token of vanillabp/ops ends in $left_days days; create a new one" >> "$slack"
-    fi
-  fi
-  echo
-
   open_entries=$(awk -F'|' 'NR > 2 && /^\|/ && $6 ~ /open/ { gsub(/^ +| +$/, "", $2); gsub(/^ +| +$/, "", $4); print $2 " from " $4 }' \
     "$ops_root/STOP-LIST.md" | grep -v '^Dependency' || true)
   if [ -n "$open_entries" ]; then

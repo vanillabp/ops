@@ -1,0 +1,22 @@
+# Task T2 of OPERATIONS.md: from 14 days before the Claude token ends, a daily Slack message
+# says how to replace it. Started by the ticker every morning, or by hand.
+name: Token reminder
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Remind if the token ends within 14 days
+        env:
+          CLAUDE_TOKEN_VALID_UNTIL: ${{ vars.CLAUDE_TOKEN_VALID_UNTIL }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL_ID: ${{ vars.SLACK_CHANNEL_ID }}
+        run: bin/token-reminder.sh
