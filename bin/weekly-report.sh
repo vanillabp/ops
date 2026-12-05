@@ -55,7 +55,7 @@ slack=$(mktemp)
   fi
   echo
 
-  open_entries=$(awk -F'|' 'NR > 2 && /^\|/ && $5 ~ /open/ { gsub(/^ +| +$/, "", $2); gsub(/^ +| +$/, "", $3); print $2 " from " $3 }' \
+  open_entries=$(awk -F'|' 'NR > 2 && /^\|/ && $6 ~ /open/ { gsub(/^ +| +$/, "", $2); gsub(/^ +| +$/, "", $4); print $2 " from " $4 }' \
     "$ops_root/STOP-LIST.md" | grep -v '^Dependency' || true)
   if [ -n "$open_entries" ]; then
     echo "## Stop list entries without a review date"

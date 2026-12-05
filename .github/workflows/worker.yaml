@@ -8,15 +8,15 @@ on:
   workflow_dispatch:
     inputs:
       kind:
-        description: check-issue, red-run or answer
+        description: check-issue, red-run, answer or minor-update
         required: true
         type: choice
-        options: [check-issue, red-run, answer]
+        options: [check-issue, red-run, answer, minor-update]
       repository:
         description: owner/name of the repository
         required: true
       target:
-        description: the issue number, the workflow id of the red run, or <number>@<comment id> of an answer
+        description: the issue number, the workflow id of the red run, <number>@<comment id> of an answer, or <number>@<head sha> of an update
         required: true
       url:
         description: the link of the issue, of the red run, or of the answer
