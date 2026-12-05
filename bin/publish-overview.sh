@@ -1,7 +1,7 @@
 #!/bin/bash
 # Task O of OPERATIONS.md, second half: opens the overview written by Claude as a new
 # issue, closes yesterday's issue with a link to it, and posts the Slack summary if a
-# human has something to do.
+# human has something to do and the summary differs from the previous overview's.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 dir=${1:?directory with overview.md and slack.txt}
@@ -28,6 +28,18 @@ if [ -s "$dir/../data/boards-table.md" ]; then
 fi
 
 previous=$(open_overview)
+
+# Slack gets the summary only when it differs from the summary of the previous overview.
+# Each overview issue carries its own summary as a hidden line, so the next run can compare.
+previous_summary=""
+if [ -n "$previous" ]; then
+  previous_summary=$(ops issue view "$previous" -R vanillabp/ops --json body --jq .body \
+    | sed -n 's/^<!-- slack-summary: \(.*\) -->$/\1/p' | head -n 1 | base64 -d 2>/dev/null || true)
+fi
+summary_now=""
+[ -s "$dir/slack.txt" ] && summary_now=$(cat "$dir/slack.txt")
+printf '\n<!-- slack-summary: %s -->\n' "$(printf '%s' "$summary_now" | base64 -w0)" >> "$dir/overview.md"
+
 url=$(ops issue create -R vanillabp/ops --title "Daily overview $date" --label daily-overview --body-file "$dir/overview.md")
 summary "Opened $url"
 
@@ -35,7 +47,11 @@ if [ -n "$previous" ]; then
   ops issue close "$previous" -R vanillabp/ops --comment "Followed by $url"
 fi
 
-if [ -s "$dir/slack.txt" ]; then
+if [ -z "$summary_now" ]; then
+  summary "Slack not posted: nothing needs a human."
+elif [ "$summary_now" = "$previous_summary" ]; then
+  summary "Slack not posted: the summary is the same as the one of the previous overview."
+else
   text=$(printf 'Daily overview %s: needs a human\n%s\n%s' "$date" "$(sed 's/^/• /' "$dir/slack.txt")" "$url")
   slack_post "$text"
 fi

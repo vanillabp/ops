@@ -25,9 +25,10 @@ Write two files and nothing else.
 
 In plain English, short, as a list a maintainer reads in two minutes. Link every pull
 request, issue, item and run. Leave a section out if it has nothing to say, except
-section 1, which says "Nothing" when it is empty.
+"Needs a human", which says "Nothing" when it is empty. Keep the order of the sections.
 
-1. **Needs a human.** Only what a maintainer has to do or decide now. Pull requests held
+1. **Still red.** The runs in `red-runs.jsonl`, with repository, workflow and since when.
+2. **Needs a human.** Only what a maintainer has to do or decide now. Pull requests held
    back by the stop list never belong here: holding them back is the rule working, not
    work for anybody.
    - Pull requests which are not drafts and wait for a review: those of people, and those of
@@ -36,7 +37,9 @@ section 1, which says "Nothing" when it is empty.
    - Issues of people (`fromCheck` false) opened in the last 24 hours (`createdAt`).
    - Runs waiting for approval.
    - Workflows of vanillabp/ops whose state is not `active`.
-2. **Waiting.**
+3. **Done by the workers since yesterday.** From the comments in
+   `previous-overview.json`. One line each.
+4. **Waiting.**
    - Per stop list entry one line: how many Renovate pull requests it holds back, and the
      links of those opened in the last 24 hours (`createdAt`). Check the title and the
      updated dependency against STOP-LIST.md, including the indirect case.
@@ -46,13 +49,10 @@ section 1, which says "Nothing" when it is empty.
    - Issues of checks (`fromCheck` true), one line each with repository and title. Say
      for each whether a worker comment in `previous-overview.json` mentions it.
    - Issues of people older than 24 hours: only their number per repository.
-3. **Project boards.** Write only the line `<!-- boards -->` where the table belongs; the
+5. **Project boards.** Write only the line `<!-- boards -->` where the table belongs; the
    workflow puts the table from `boards-table.md` there. Below that, by name and link, the
    `longInProgressOrReview` and `readyWithoutAcceptanceCriteria` items of `boards.json`,
    if any.
-4. **Done by the workers since yesterday.** From the comments in
-   `previous-overview.json`. One line each.
-5. **Still red.** The runs in `red-runs.jsonl`, with repository, workflow and since when.
 6. **Limits.** One line with the remaining API quota, only if under 20 %.
 
 Write no tables yourself, and no emoji. Write both files in plain, full English
@@ -60,8 +60,11 @@ sentences or list items, not in caveman style: people read them.
 
 ## `out/slack.txt`: the Slack summary
 
-Only the items of section 1, one line each, at most 80 characters, without links. The
-link to the issue is added by the workflow. If section 1 is empty, write an empty file,
+Only the items of "Needs a human", one line each, at most 80 characters, without links.
+Write each line as `<what to do>: <repository>#<number> <short title>` (or the run's workflow
+instead of a number), sorted, and word the same item the same way every day: the workflow
+posts to Slack only when this file differs from the previous overview's.
+The link to the issue is added by the workflow. If that section is empty, write an empty file,
 so nobody is notified. Nothing from the other sections goes into this file.
 
 Do not invent anything which is not in `data/`. If an input file is empty or missing,

@@ -67,8 +67,9 @@ limit=$(date -u -d '-2 hours' +%FT%TZ)
 for repo in $(repos); do
   [ "$repo" = vanillabp/ops ] && continue
   default=$(gh_as "$repo" api "repos/$repo" --jq .default_branch 2>/dev/null) || continue
+  active=$(active_workflows "$repo")
   runs=$(gh_as "$repo" api "repos/$repo/actions/runs?branch=$default&status=completed&per_page=100" \
-    --jq "[.workflow_runs[]] | group_by(.workflow_id)[] | max_by(.created_at)
+    --jq "[.workflow_runs[] | select(.workflow_id | IN($active[]))] | group_by(.workflow_id)[] | max_by(.created_at)
           | select(.conclusion == \"failure\" or .conclusion == \"timed_out\")
           | select(.run_attempt > 1 or .updated_at < \"$limit\")
           | \"\(.workflow_id) \(.html_url)\"" 2>/dev/null)

@@ -57,24 +57,25 @@ heading (see [Asking a human](#asking-a-human)).
 
 ## What a worker may do
 
-| Action                                          | Script             | Claude                  | Only with a human's OK      |
-|-------------------------------------------------|--------------------|-------------------------|-----------------------------|
-| Rerun a failed run                              | yes                | yes                     |                             |
-| Approve a run which waits for approval          |                    | yes                     | for first-time contributors |
-| Comment on issues and pull requests             | yes                | yes                     |                             |
-| Open a pull request                             |                    | yes                     |                             |
-| Push to a pull request branch of its own        |                    | yes                     |                             |
-| Merge a green pull request (merge commit only)  | yes, patch updates | yes, by the rules below |                             |
-| Delete the head branch of a merged pull request | yes                | yes                     |                             |
-| Add or move items in a GitHub project           | yes                | yes                     |                             |
-| Close the previous daily overview issue         | yes                | yes                     |                             |
-| Close a pull request or an issue                |                    |                         | yes                         |
-| Cancel a run                                    |                    |                         | yes                         |
-| Delete a branch whose pull request was merged   | yes                | yes                     |                             |
-| Delete any other branch                         |                    |                         | yes                         |
-| Release, tag, deploy to Maven Central or npm    |                    |                         | yes                         |
-| Change the stop list or a `DECISIONS.md` entry  |                    |                         | yes                         |
-| Push to `main`, force push                      | never              | never                   | never                       |
+| Action                                                 | Script             | Claude                  | Only with a human's OK      |
+|--------------------------------------------------------|--------------------|-------------------------|-----------------------------|
+| Rerun a failed run                                     | yes                | yes                     |                             |
+| Approve a run which waits for approval                 |                    | yes                     | for first-time contributors |
+| Comment on issues and pull requests                    | yes                | yes                     |                             |
+| Open a pull request                                    |                    | yes                     |                             |
+| Push to a pull request branch of its own               |                    | yes                     |                             |
+| Merge a green pull request (merge commit only)         | yes, patch updates | yes, by the rules below |                             |
+| Delete the head branch of a merged pull request        | yes                | yes                     |                             |
+| Add or move items in a GitHub project                  | yes                | yes                     |                             |
+| Close an issue of a check once its newest run is green | yes                |                         |                             |
+| Close the previous daily overview issue                | yes                | yes                     |                             |
+| Close a pull request or an issue                       |                    |                         | yes                         |
+| Cancel a run                                           |                    |                         | yes                         |
+| Delete a branch whose pull request was merged          | yes                | yes                     |                             |
+| Delete any other branch                                |                    |                         | yes                         |
+| Release, tag, deploy to Maven Central or npm           |                    |                         | yes                         |
+| Change the stop list or a `DECISIONS.md` entry         |                    |                         | yes                         |
+| Push to `main`, force push                             | never              | never                   | never                       |
 
 ## Repositories
 
@@ -289,23 +290,27 @@ One report, written as an issue in this repository with the title
 one of the day before, which is closed with a link to its successor. So there is always
 exactly one open overview, and the closed ones are the history.
 
-If part 1 has an entry, that is, if a human has something to do, a short message goes to
-the VanillaBP Slack channel as well: one line per item of part 1 and the link to the
-issue. Otherwise nobody is notified.
+Before the data is collected, a script closes the issues of checks whose finding is gone:
+an issue github-actions opened, which links a run, and the newest run of that workflow on
+the default branch is green. Issues with the label `client-configuration` wait for an
+answer, not for a green run, and stay open. So the overview names no issue which is none
+any more.
 
-The overview lists:
+The overview lists, in this order:
 
-1. What needs a human now: questions from workers, reviews waiting for a maintainer,
-   runs waiting for approval. Only this part goes to Slack.
-2. The project boards: per board, the items in Backlog, Ready, In Progress and Review,
-   and among them
-   - items longer than 5 working days in In Progress or Review;
-   - items in Ready without acceptance criteria;
-   - draft pull requests.
-3. What the workers did since the last report: merges, reruns, answers, pull requests,
-   stories.
-4. Red runs which are still red.
-5. Drift from B5 and new upstream releases from U.
+1. Still red: runs on the default branches which are red.
+2. Needs a human: questions from workers, pull requests waiting for a review (also those of
+   the workers), new issues of people, runs waiting for approval.
+3. Done by the workers since the last report.
+4. Waiting: Renovate pull requests held back by the stop list (counted per entry), minor
+   updates waiting for a check, drafts, issues of checks, older issues of people.
+5. Project boards: a table per board with Backlog, Ready, In progress and In review, then
+   items longer than 5 working days in progress or review and items in Ready without
+   acceptance criteria.
+
+Only part 2 goes to Slack, one line per item and the link to the issue, and only when it
+differs from part 2 of the previous overview. If nothing changed or nothing needs a
+human, nobody is notified.
 
 ## W. Weekly report (Script)
 

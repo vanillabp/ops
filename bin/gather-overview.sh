@@ -91,8 +91,9 @@ for repo in $(repos); do
     >> "$out/issues.jsonl" 2>/dev/null
 
   default=$(gh_as "$repo" api "repos/$repo" --jq .default_branch 2>/dev/null)
+  active=$(active_workflows "$repo")
   gh_as "$repo" api "repos/$repo/actions/runs?branch=$default&status=completed&per_page=100" \
-    --jq "[.workflow_runs[]] | group_by(.workflow_id)[] | max_by(.created_at)
+    --jq "[.workflow_runs[] | select(.workflow_id | IN($active[]))] | group_by(.workflow_id)[] | max_by(.created_at)
           | select(.conclusion == \"failure\" or .conclusion == \"timed_out\")
           | {repository: \"$repo\", workflow: .name, url: .html_url, attempt: .run_attempt, since: .created_at}" \
     >> "$out/red-runs.jsonl" 2>/dev/null

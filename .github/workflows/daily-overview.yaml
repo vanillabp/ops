@@ -38,6 +38,13 @@ jobs:
           owner: Phactum
           repositories: mongodb-changesets
 
+      - name: Close the issues of checks whose finding is gone
+        env:
+          GH_TOKEN_VANILLABP: ${{ steps.vanillabp.outputs.token }}
+          GH_TOKEN_BLUEPRINTS: ${{ steps.blueprints.outputs.token }}
+          GH_TOKEN_PHACTUM: ${{ steps.phactum.outputs.token }}
+        run: bin/close-resolved-issues.sh
+
       - name: Collect the data
         env:
           GH_TOKEN_VANILLABP: ${{ steps.vanillabp.outputs.token }}
