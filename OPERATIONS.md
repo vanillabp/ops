@@ -274,6 +274,8 @@ is busy, so workers run one at a time.
 | `check-issue` | An open issue a check opened (author github-actions, or label `client-configuration`), with no open pull request which closes it |
 | `red-run`     | The newest run of a workflow on the default branch is red, and was rerun already or failed more than two hours ago (B3)          |
 
+| `answer` | A maintainer answered a worker's question on an issue or pull request, or commented on or reviewed a pull request of a worker. Comes before the others. |
+
 A target goes to a worker at most once in seven days. The label `ops-hold` on an issue keeps
 it away from the workers, for example while the maintainer decides.
 
@@ -283,6 +285,15 @@ kind: it opens a pull request, reruns a run once, adds a story, or asks on the i
 never merges, closes or cancels anything, and calls `bin/wait-idle.sh` before every push.
 Its result goes as a comment on the open daily overview issue, and to Slack if a human has
 to act.
+
+A worker asks with a comment on the issue or pull request which starts with
+`<!-- ops-worker -->`. Its Slack message links that comment, and the comment remembers the
+Slack thread (`<!-- slack-ts: ... -->`). The search for work copies each reply in that
+thread onto the issue as "Answer from Slack by ...", once. Then a maintainer's comment
+after the question, on GitHub or copied from Slack, starts an `answer` worker for it,
+once per comment. Only comments and reviews of people with write access (author
+association OWNER, MEMBER or COLLABORATOR) and replies copied from the VanillaBP Slack
+channel count as answers; a worker takes no instructions from anybody else.
 
 ## O. Daily overview (Claude)
 
@@ -488,7 +499,7 @@ the rollout: update it in the pull request which changes a task.
 | K    | Keep the schedules alive, steps 1 and 2                                   | running                                 |
 | B3   | Worker for red runs                                                       | running                                 |
 | -    | Worker for issues of checks                                               | running                                 |
-| -    | Pick up answers to the workers' questions (issue comments, Slack threads) | next                                    |
+| -    | Pick up answers to the workers' questions (issue comments, Slack threads) | running                                 |
 | R1   | Comment on Renovate pull requests held back by the stop list              | open                                    |
 | R3   | Worker checks minor updates and merges them                               | open                                    |
 | R4   | Worker fixes red Renovate pull requests by a fix on `main`                | open                                    |
@@ -506,8 +517,7 @@ the rollout: update it in the pull request which changes a task.
 | D    | Documentation follow-up after a feature                                   | open                                    |
 | C    | List stale branches (merged ones are deleted already)                     | open                                    |
 
-Next in this order: answers to the workers' questions, then R1 and R3, then B2 and R2, then
-the issues of users, then the rest.
+Next in this order: R1 and R3, then B2 and R2, then the issues of users, then the rest.
 
 Known gaps:
 
