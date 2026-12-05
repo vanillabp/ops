@@ -499,7 +499,7 @@ the rollout: update it in the pull request which changes a task.
 | K    | Keep the schedules alive, steps 1 and 2                                   | running                                 |
 | B3   | Worker for red runs                                                       | running                                 |
 | -    | Worker for issues of checks                                               | running                                 |
-| -    | Pick up answers to the workers' questions (issue comments, Slack threads) | next                                    |
+| -    | Pick up answers to the workers' questions (issue comments, Slack threads) | running                                 |
 | R1   | Comment on Renovate pull requests held back by the stop list              | open                                    |
 | R3   | Worker checks minor updates and merges them                               | open                                    |
 | R4   | Worker fixes red Renovate pull requests by a fix on `main`                | open                                    |
@@ -517,8 +517,7 @@ the rollout: update it in the pull request which changes a task.
 | D    | Documentation follow-up after a feature                                   | open                                    |
 | C    | List stale branches (merged ones are deleted already)                     | open                                    |
 
-Next in this order: answers to the workers' questions, then R1 and R3, then B2 and R2, then
-the issues of users, then the rest.
+Next in this order: R1 and R3, then B2 and R2, then the issues of users, then the rest.
 
 Known gaps:
 
