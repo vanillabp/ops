@@ -84,9 +84,10 @@ for repo in $(repos); do
   # Open issues, without the Dependency Dashboard of Renovate. "fromCheck" marks the ones a check
   # opened; they are what the workers take.
   [ "$repo" != vanillabp/ops ] && gh_as "$repo" issue list -R "$repo" --state open --limit 100 \
-    --json number,title,url,author,labels,createdAt \
+    --json number,title,url,author,labels,createdAt,body \
     --jq ".[] | select(.author.login != \"app/renovate\") | (.labels | map(.name)) as \$labels
           | {repository: \"$repo\", number, title, url, author: .author.login, labels: \$labels, createdAt,
+             foundIn: ((.body // \"\") | capture(\"Found in:\\\\*\\\\* *(?<line>[^\\n]+)\")?.line),
              fromCheck: (.author.login == \"app/github-actions\" or (\$labels | index(\"client-configuration\") != null))}" \
     >> "$out/issues.jsonl" 2>/dev/null
 

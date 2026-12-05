@@ -9,7 +9,9 @@ All input is in the directory `data/`:
 - `pull-requests.jsonl`: every open pull request of every repository, except Renovate's.
 - `renovate-pull-requests.jsonl`: every open pull request of Renovate.
 - `issues.jsonl`: every open issue of every repository. `fromCheck` is true for issues a
-  check opened (a worker takes those); the others are issues of people.
+  check opened (a worker takes those); the others are issues of people. `foundIn` is the
+  line of the issue which names the pull request that brought the change, for example
+  "https://github.com/.../pull/344, which raises Camunda 8 client from 8.10.10 to 8.10.12".
 - `red-runs.jsonl`: per repository and workflow, the newest completed run on the default
   branch, if it failed.
 - `runs-waiting-for-approval.jsonl`: runs which wait for a maintainer to approve them.
@@ -35,6 +37,9 @@ request, issue, item and run. Leave a section out if it has nothing to say, exce
      the ops workers (author `app/vanillabp-ops`), which always need a maintainer to review and
      merge them. Name the author.
    - Issues of people (`fromCheck` false) opened in the last 24 hours (`createdAt`).
+   - Issues of checks whose `foundIn` names a minor or major update (the second number or
+     the first changes). Answering them is part of checking that update (task R3), so one
+     which is still open after its update was merged means the check was skipped.
    - Runs waiting for approval.
    - Workflows of vanillabp/ops whose state is not `active`.
 3. **Done by the workers since yesterday.** From the comments in
@@ -46,8 +51,10 @@ request, issue, item and run. Leave a section out if it has nothing to say, exce
    - Renovate pull requests which are neither blocked nor new and wait for a check of a
      minor update (task R3), as one line each.
    - Draft pull requests.
-   - Issues of checks (`fromCheck` true), one line each with repository and title. Say
-     for each whether a worker comment in `previous-overview.json` mentions it.
+   - Issues of checks (`fromCheck` true) brought by a patch update, or with no `foundIn`:
+     one line each with repository, title and the update from `foundIn`. Say for each
+     whether a worker comment in `previous-overview.json` mentions it. Patch updates merge
+     themselves, so these issues are expected and a worker takes them.
    - Issues of people older than 24 hours: only their number per repository.
 5. **Project boards.** Write only the line `<!-- boards -->` where the table belongs; the
    workflow puts the table from `boards-table.md` there. Below that, by name and link, the
