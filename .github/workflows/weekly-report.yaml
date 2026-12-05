@@ -24,6 +24,7 @@ jobs:
           client-id: ${{ vars.OPS_APP_CLIENT_ID }}
           private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
           owner: vanillabp
+      - uses: ./.github/actions/claude
       - name: Write the report if it is time
         env:
           GH_TOKEN_VANILLABP: ${{ steps.vanillabp.outputs.token }}

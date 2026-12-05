@@ -15,25 +15,27 @@ step by step, automates it.
 
 The workflow "Ticker" starts all the others on their timetable, see task T in OPERATIONS.md.
 
-| Workflow                      | When                                                                     | Task    |
-|-------------------------------|--------------------------------------------------------------------------|---------|
-| Ticker                        | always; starts the next ticker every 5 hours 45 minutes                  | T       |
-| Rerun infrastructure failures | every 15 minutes                                                         | B1      |
-| Daily overview                | every morning, 5:30 Vienna                                               | O       |
-| Weekly report                 | the hour before the weekly limit of the Claude subscription starts again | W       |
-| Find work for a worker        | every 30 minutes on working days, 6:20 to 20:50 Vienna                   | Workers |
-| Worker                        | started by "Find work for a worker" or by hand                           | Workers |
-| Keep the schedules alive      | every night                                                              | K       |
+| Workflow                      | When                                                                        | Task    |
+|-------------------------------|-----------------------------------------------------------------------------|---------|
+| Ticker                        | always; starts the next ticker every 5 hours 45 minutes                     | T       |
+| Rerun infrastructure failures | every 15 minutes                                                            | B1      |
+| Daily overview                | every morning, 5:30 Vienna                                                  | O       |
+| Weekly report                 | the hour before the weekly limit of the Claude subscription starts again    | W       |
+| Find work for a worker        | every 30 minutes on working days, 6:20 to 20:50 Vienna                      | Workers |
+| Worker                        | started by "Find work for a worker" or by hand                              | Workers |
+| Token reminder                | every morning at 8:00; posts only from 14 days before the Claude token ends | T2      |
+| Keep the schedules alive      | every night                                                                 | K       |
 
 The workflows act as the GitHub App `vanillabp-ops`. Settings of this repository:
 
-| Name                      | Kind     | Holds                                          |
-|---------------------------|----------|------------------------------------------------|
-| `OPS_APP_ID`              | variable | The id of the GitHub App                       |
-| `OPS_APP_PRIVATE_KEY`     | secret   | The private key of the GitHub App              |
-| `CLAUDE_CODE_OAUTH_TOKEN` | secret   | The token of the VanillaBP Claude subscription |
-| `SLACK_BOT_TOKEN`         | secret   | The token of the Slack bot                     |
-| `SLACK_CHANNEL_ID`        | variable | The id of the VanillaBP Slack channel          |
+| Name                       | Kind     | Holds                                                                                        |
+|----------------------------|----------|----------------------------------------------------------------------------------------------|
+| `OPS_APP_ID`               | variable | The id of the GitHub App                                                                     |
+| `OPS_APP_PRIVATE_KEY`      | secret   | The private key of the GitHub App                                                            |
+| `CLAUDE_CODE_OAUTH_TOKEN`  | secret   | The token of the VanillaBP Claude subscription, made with `claude setup-token` on 2026-12-03 |
+| `CLAUDE_TOKEN_VALID_UNTIL` | variable | The day that token ends, one year after it was made                                          |
+| `SLACK_BOT_TOKEN`          | secret   | The token of the Slack bot                                                                   |
+| `SLACK_CHANNEL_ID`         | variable | The id of the VanillaBP Slack channel                                                        |
 
 `bin/rerun-infra-failures.sh` and `bin/find-work.sh` with `DRY_RUN=1` only print what they would do.
 

@@ -8,6 +8,7 @@
 #   working days 6:20 to 20:50, every 30 min   Find work for a worker
 #   every hour at :15                          Weekly report (it decides itself when to write)
 #   3:00                                       Keep the schedules alive
+#   8:00                                       Token reminder (it posts only near the end)
 #   5:30, or as soon as possible until 12:00   Daily overview, once a day
 set -uo pipefail
 repo=${GITHUB_REPOSITORY:?}
@@ -46,6 +47,8 @@ for _ in $(seq "$minutes"); do
   [ "$minute" -eq 15 ] && start weekly-report.yaml
 
   [ "$hour" -eq 3 ] && [ "$minute" -eq 0 ] && start keep-schedules-alive.yaml
+
+  [ "$hour" -eq 8 ] && [ "$minute" -eq 0 ] && start token-reminder.yaml
 
   if [ "$overview_done" = false ] && [ "$hour" -ge 5 ] && [ "$hour" -lt 12 ] \
       && { [ "$hour" -gt 5 ] || [ "$minute" -ge 30 ]; }; then
