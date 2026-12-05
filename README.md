@@ -1,3 +1,7 @@
+![](./readme/vanillabp-headline.png)
+
+[![Apache License V.2](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](./LICENSE)
+
 # VanillaBP operations
 
 This repository describes the routine work around the VanillaBP repositories and,
@@ -32,3 +36,17 @@ The workflows act as the GitHub App `vanillabp-ops`. Settings of this repository
 | `SLACK_CHANNEL_ID`        | variable | The id of the VanillaBP Slack channel          |
 
 `bin/rerun-infra-failures.sh` and `bin/find-work.sh` with `DRY_RUN=1` only print what they would do.
+
+## Noteworthy & Contributors
+
+VanillaBP was developed by [Phactum](https://www.phactum.at) with the intention of giving back to the community as it has benefited the community in the past.
+
+![Phactum](./readme/phactum.png)
+
+Special thanks go to Martin Schimak, [plexiti GmbH](https://plexiti.com/about/), who inspired us to apply DDD to workflow.
+
+## License
+
+Copyright 2026 Phactum Softwareentwicklung GmbH
+
+Licensed under the Apache License, Version 2.0
