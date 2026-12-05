@@ -4,6 +4,9 @@
 #
 #   answer       a maintainer answered a worker's question, or commented on a worker's pull
 #                request (see find-answers.sh); comes first
+#   minor-update a Renovate pull request Renovate does not merge by itself (a minor or major),
+#                whose build has finished, not held back by the stop list, not in a fork;
+#                once per head commit, so a rebase after a fix brings it back (task R3)
 #   check-issue  an open issue which a check opened (author github-actions, or the label
 #                client-configuration), with no open pull request which closes it
 #   red-run      the newest run of a workflow on the default branch is red, and it was rerun
@@ -48,6 +51,10 @@ closing_prs() {
     --jq '.data.repository.issue.closedByPullRequestsReferences.totalCount' 2>/dev/null
 }
 
+# Task R1, the direct case: label and comment Renovate pull requests held back by the stop list
+. "$(dirname "$0")/mark-blocked.sh"
+mark_blocked
+
 # 0. Answers to the workers
 . "$(dirname "$0")/find-answers.sh"
 find_answers
@@ -68,7 +75,27 @@ for repo in $(repos); do
   done <<< "$issues"
 done
 
-# 2. Red runs on the default branch
+# 2. Minor and major updates of Renovate (task R3). Forks take their updates by the sync.
+forks=" vanillabp/operaton-adapter vanillabp/cibseven-adapter vanillabp/business-cockpit-operaton-adapter vanillabp/business-cockpit-cibseven-adapter "
+for repo in $(repos); do
+  [ "$repo" = vanillabp/ops ] && continue
+  [[ "$forks" == *" $repo "* ]] && continue
+  prs=$(gh_as "$repo" pr list -R "$repo" --state open --limit 100 \
+    --json number,url,author,labels,body,headRefOid,statusCheckRollup \
+    --jq '.[] | select(.author.login == "app/renovate")
+          | select([.labels[].name] | (index("stop-list") or index("ops-hold")) | not)
+          | select(.body | contains("**Automerge**: Disabled"))
+          | select((.statusCheckRollup | length) > 0)
+          | select([.statusCheckRollup[] | (.status // "COMPLETED") != "COMPLETED" or (.state // "") == "PENDING"] | any | not)
+          | "\(.number) \(.headRefOid[0:7]) \(.url)"' 2>/dev/null)
+  while read -r number sha url; do
+    [ -n "$number" ] || continue
+    taken minor-update "$repo#$number@$sha" && continue
+    start minor-update "$repo" "$number@$sha" "$url"
+  done <<< "$prs"
+done
+
+# 3. Red runs on the default branch
 limit=$(date -u -d '-2 hours' +%FT%TZ)
 for repo in $(repos); do
   [ "$repo" = vanillabp/ops ] && continue

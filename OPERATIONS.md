@@ -109,9 +109,11 @@ Trigger: Renovate opens or updates a pull request.
 
 ### R1. Check against the stop list (Script, Claude for indirect cases)
 
-The script checks the direct case: is a listed dependency raised to a blocked version?
-Claude checks the indirect case as described in [STOP-LIST.md](STOP-LIST.md). A blocked
-pull request stays open and gets a comment naming the stop list entry. The daily overview
+The script (`bin/mark-blocked.sh`, part of the search for work) checks the direct case: a
+Renovate pull request whose table of updates raises a package of the column "Packages" of
+STOP-LIST.md to or beyond its blocked version. It gets the label `stop-list` and one comment.
+The worker of R3 checks the indirect case as described in [STOP-LIST.md](STOP-LIST.md) as its
+first step, and labels and comments the same way. A blocked pull request stays open. The daily overview
 counts the blocked pull requests per entry, but never as work for a human: holding them
 back is the rule working.
 
@@ -126,15 +128,18 @@ mergeable pull requests of these kinds older than a day are merged.
 Patches go in unread; minors are checked. For every minor or major update which R2 does
 not cover, Spring Boot, Quarkus and the BPMS included:
 
-1. The build and all tests must pass. A red build goes to R4.
+1. The build has finished, green or red. A red build follows the same steps; it only
+   means more to fix (an infrastructure failure is rerun once, as in B1).
 2. Claude (Opus) reads the release notes and the diff and looks for what our code should
-   change too: deprecations, new defaults, renamed keys, new options. Those changes go
+   change too: the cause of a red build, deprecations, new defaults, renamed keys, new
+   options. Those changes go
    into a fix pull request on `main`, after which Renovate rebases its own.
 3. Every issue a check of the repository opened for this update (a new setting, a new
    client option, a changed API) is answered before the merge: a new key, or an entry
    which says why users do not need it. The answer goes into the same fix pull request.
 4. Claude writes the assessment into a comment on the pull request.
-5. When nothing is left to change, Claude merges. A breaking change, a new required
+5. When nothing is left to change and every check of the newest commit is green, Claude
+   merges, with a merge commit. A breaking change, a new required
    configuration or a change in behaviour which users would notice goes to a human.
 
 The stop list (R1) is checked before all of this.
@@ -274,7 +279,8 @@ is busy, so workers run one at a time.
 | `check-issue` | An open issue a check opened (author github-actions, or label `client-configuration`), with no open pull request which closes it |
 | `red-run`     | The newest run of a workflow on the default branch is red, and was rerun already or failed more than two hours ago (B3)          |
 
-| `answer` | A maintainer answered a worker's question on an issue or pull request, or commented on or reviewed a pull request of a worker. Comes before the others. |
+| `minor-update` | A Renovate pull request Renovate does not merge by itself, whose build has finished, not labelled `stop-list`, not in a fork. Once per head commit, so a rebase after a fix brings it back (R3). |
+| `answer`       | A maintainer answered a worker's question on an issue or pull request, or commented on or reviewed a pull request of a worker. Comes before the others.                                          |
 
 A target goes to a worker at most once in seven days. The label `ops-hold` on an issue keeps
 it away from the workers, for example while the maintainer decides.
@@ -507,10 +513,10 @@ the rollout: update it in the pull request which changes a task.
 | B3   | Worker for red runs                                                       | running                                 |
 | -    | Worker for issues of checks                                               | running                                 |
 | -    | Pick up answers to the workers' questions (issue comments, Slack threads) | running                                 |
-| R1   | Comment on Renovate pull requests held back by the stop list              | open                                    |
-| R3   | Worker checks minor updates and merges them                               | open                                    |
-| R4   | Worker fixes red Renovate pull requests by a fix on `main`                | open                                    |
-| R5   | Worker takes Camunda 8 client updates through their steps                 | open                                    |
+| R1   | Comment on Renovate pull requests held back by the stop list              | running                                 |
+| R3   | Worker checks minor updates and merges them                               | running                                 |
+| R4   | Worker fixes red Renovate pull requests by a fix on `main`                | in R3                                   |
+| R5   | Worker takes Camunda 8 client updates through their steps                 | in R3                                   |
 | B2   | Periodic builds of all repositories at night, one after the other         | open                                    |
 | R2   | Merge green pull requests Renovate left although it should merge them     | open                                    |
 | L    | A worker which hits the subscription limit stops and notes it             | open                                    |
@@ -525,7 +531,9 @@ the rollout: update it in the pull request which changes a task.
 | C2   | Delete old runs of this repository                                        | running                                 |
 | C    | List stale branches (merged ones are deleted already)                     | open                                    |
 
-Next in this order: R1 and R3, then B2 and R2, then the issues of users, then the rest.
+Next in this order: B2 and R2, then the issues of users, then the rest. R4 (red Renovate
+pull requests) and R5 (Camunda 8 client updates) are part of R3 now: a red build goes
+through the same steps, and the R3 worker follows the Camunda 8 steps of its skill.
 
 Known gaps:
 
