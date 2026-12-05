@@ -66,3 +66,9 @@ slack_post() {
     echo "::warning title=Slack message not sent::$(jq -r .error <<< "$answer")"
   fi
 }
+
+# active_workflows <owner/repo>: prints the ids of the repository's active workflows as a JSON
+# array. Runs of a deleted or disabled workflow say nothing about the state of a branch.
+active_workflows() {
+  gh_as "$1" api "repos/$1/actions/workflows?per_page=100" --jq '[.workflows[] | select(.state == "active") | .id]' 2>/dev/null || echo '[]'
+}
