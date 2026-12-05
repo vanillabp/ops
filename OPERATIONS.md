@@ -366,6 +366,27 @@ Delete branches whose pull request was merged, without asking. List the other st
 branches, such as old `sync/*` branches of closed pull requests; those are deleted only
 after a human's OK.
 
+### T. Timetable (Script)
+
+GitHub starts the scheduled workflows of a small repository hours late or not at all: in
+the first days the daily overview came at 14:00 instead of 5:30, and the reruns ran four
+times a day instead of every 15 minutes. So no workflow of this repository has a schedule
+of its own. The workflow "Ticker" (`bin/ticker.sh`) starts them with `workflow_dispatch`,
+on Vienna time:
+
+| When                                                 | Workflow                      |
+|------------------------------------------------------|-------------------------------|
+| every 15 minutes, at :07, :22, :37 and :52           | Rerun infrastructure failures |
+| working days from 6:20 to 20:50, every 30 minutes    | Find work for a worker        |
+| every hour at :15                                    | Weekly report                 |
+| 3:00                                                 | Keep the schedules alive      |
+| 5:30, or as soon as possible until 12:00, once a day | Daily overview                |
+
+A ticker runs for five hours and 45 minutes, just below the six hours a job may run, and
+then starts the next ticker, which waits in the queue and takes over. Its own schedule,
+every two hours, only brings the chain back if it ever breaks. Runners of a public
+repository cost nothing, so the waiting costs nothing either.
+
 ### K. Keep the schedules alive (Script, daily)
 
 In a public repository GitHub disables scheduled workflows after 60 days without

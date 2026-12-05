@@ -3,9 +3,8 @@
 # During the day only: the night belongs to the periodic builds.
 name: Find work for a worker
 
+# Started by the ticker (bin/ticker.sh) on its timetable, or by hand.
 on:
-  schedule:
-    - cron: '20,50 5-19 * * 1-5'
   workflow_dispatch:
 
 concurrency:

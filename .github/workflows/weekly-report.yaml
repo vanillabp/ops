@@ -2,9 +2,8 @@
 # limit of the Claude subscription starts again. Checks every hour; usually does nothing.
 name: Weekly report
 
+# Started by the ticker (bin/ticker.sh) on its timetable, or by hand.
 on:
-  schedule:
-    - cron: '15 * * * *'
   workflow_dispatch:
 
 concurrency:

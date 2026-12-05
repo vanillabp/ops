@@ -1,9 +1,8 @@
 # Task O of OPERATIONS.md: the daily overview as an issue here, and a Slack summary if a human has something to do.
 name: Daily overview
 
+# Started by the ticker (bin/ticker.sh) on its timetable, or by hand.
 on:
-  schedule:
-    - cron: '30 4 * * *'
   workflow_dispatch:
 
 concurrency:
