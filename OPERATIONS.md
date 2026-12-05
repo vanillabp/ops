@@ -438,6 +438,13 @@ If the weekly report shows 80 % or more for several weeks, in this order:
 The interactive sessions use the same subscription. Their share is part of the weekly
 figure.
 
+### C2. Old runs of this repository (Script, daily)
+
+The ticker starts about 150 runs a day. GitHub deletes their logs after 90 days, but never
+the runs. Every night `bin/clean-up-runs.sh` deletes finished runs of this repository:
+worker runs after 90 days (the daily overview links them, and the search for work reads
+them), daily overview runs after 30 days (the issue is the record), all others after 7 days.
+
 ### L. Limits (Script)
 
 Every worker paces its calls to the GitHub API. No `gh run watch`; waiting loops poll
@@ -515,6 +522,7 @@ the rollout: update it in the pull request which changes a task.
 | U    | Upstream releases and end of life                                         | open                                    |
 | P    | Release preparation                                                       | open                                    |
 | D    | Documentation follow-up after a feature                                   | open                                    |
+| C2   | Delete old runs of this repository                                        | running                                 |
 | C    | List stale branches (merged ones are deleted already)                     | open                                    |
 
 Next in this order: R1 and R3, then B2 and R2, then the issues of users, then the rest.

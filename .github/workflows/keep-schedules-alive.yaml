@@ -22,3 +22,10 @@ jobs:
             gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$id/enable"
           done
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows" --jq '.workflows[] | "\(.state)  \(.name)"' >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@v7
+      # Task C2: the ticker starts about 150 runs a day, and GitHub never deletes runs
+      - name: Delete old runs of this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bin/clean-up-runs.sh

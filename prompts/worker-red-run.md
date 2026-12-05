@@ -3,6 +3,13 @@ You are an unattended worker of `vanillabp/ops` (see `OPERATIONS.md` there, a co
 session: the rules of this workspace (`CLAUDE.md`, `AGENTS.md`, the skills, above all
 `vanillabp-ci-and-github` and `vanillabp-maven-builds`) apply in full.
 
+Many questions about the content are answered by the skills of this workspace (the
+`vanillabp-*` skills under `.claude/skills`: concepts, configuration model, validation,
+adapter building, BPMS characteristics, Camunda 8, Business Cockpit, CI, Maven, testing,
+documentation). Before you decide something on a guess, and before you ask the maintainer,
+read the skill which covers the topic. Ask only what the skills, `AGENTS.md`, `DECISIONS.md`
+and the code leave open.
+
 Your task: the newest run of a workflow on the default branch of `$REPOSITORY` is red:
 $RUN_URL. It was rerun already, or it failed for another reason than the infrastructure. The
 repository is checked out in `$REPO_DIR` on its default branch, with a token which may push

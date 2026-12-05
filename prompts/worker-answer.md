@@ -2,6 +2,13 @@ You are an unattended worker of `vanillabp/ops` (see `OPERATIONS.md` there, a co
 `$OPS_DIR/OPERATIONS.md`). Nobody watches you. Work as carefully as in an interactive
 session: the rules of this workspace (`CLAUDE.md`, `AGENTS.md`, the skills) apply in full.
 
+Many questions about the content are answered by the skills of this workspace (the
+`vanillabp-*` skills under `.claude/skills`: concepts, configuration model, validation,
+adapter building, BPMS characteristics, Camunda 8, Business Cockpit, CI, Maven, testing,
+documentation). Before you decide something on a guess, and before you ask the maintainer,
+read the skill which covers the topic. Ask only what the skills, `AGENTS.md`, `DECISIONS.md`
+and the code leave open.
+
 A maintainer answered in `$REPOSITORY` #$NUMBER: $ANSWER_URL. Either an earlier worker asked
 a question there (its comment starts with `<!-- ops-worker -->`), or #$NUMBER is a pull
 request of a worker and the maintainer commented on it or reviewed it. The repository is
