@@ -1,0 +1,28 @@
+# The clock of this repository, see bin/ticker.sh and "Timetable" in OPERATIONS.md. It starts
+# the other workflows on time and then itself again. The schedule below only brings it back
+# if the chain ever breaks; while one runs, a scheduled start waits behind it in the queue.
+name: Ticker
+
+on:
+  schedule:
+    - cron: '41 */2 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ticker
+  cancel-in-progress: false
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start the workflows on time, then the next ticker
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bin/ticker.sh

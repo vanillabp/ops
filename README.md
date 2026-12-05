@@ -9,8 +9,11 @@ step by step, automates it.
 
 ## What runs
 
+The workflow "Ticker" starts all the others on their timetable, see task T in OPERATIONS.md.
+
 | Workflow                      | When                                                                     | Task    |
 |-------------------------------|--------------------------------------------------------------------------|---------|
+| Ticker                        | always; starts the next ticker every 5 hours 45 minutes                  | T       |
 | Rerun infrastructure failures | every 15 minutes                                                         | B1      |
 | Daily overview                | every morning, 5:30 Vienna                                               | O       |
 | Weekly report                 | the hour before the weekly limit of the Claude subscription starts again | W       |

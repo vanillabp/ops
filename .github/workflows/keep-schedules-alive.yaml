@@ -2,9 +2,8 @@
 # 60 days without activity. This enables them again every day, without a commit.
 name: Keep the schedules alive
 
+# Started by the ticker (bin/ticker.sh) on its timetable, or by hand.
 on:
-  schedule:
-    - cron: '0 3 * * *'
   workflow_dispatch:
 
 permissions:
