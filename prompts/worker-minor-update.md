@@ -30,6 +30,12 @@ red build; a red build only means more to fix.
    defaults, renamed or removed keys, new options. Use the skills which apply: a client
    update which brings new options offers them as adapter keys; Camunda 8 client updates
    follow the steps in `vanillabp-camunda8`.
+   Versions belong to the platform BOM (see the repository's DECISIONS.md): what the Spring
+   Boot or Quarkus BOM manages or brings gets no own pin. If this update raises a framework
+   BOM (Spring Boot, Quarkus, a BPMS BOM), read the comment at every own pin of the
+   repository: it names the reason and what has to happen for the pin to go. If that has
+   happened with this update, remove the pin in your fix pull request. If this update raises
+   an own pin of something a BOM already brings, say so instead of merging it.
 4. Answer every issue a check of the repository opened for this update (they name this pull
    request in their "Found in" line): a new key, or an entry which says why users do not need
    it.

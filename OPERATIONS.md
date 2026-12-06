@@ -134,11 +134,15 @@ not cover, Spring Boot, Quarkus and the BPMS included:
    change too: the cause of a red build, deprecations, new defaults, renamed keys, new
    options. Those changes go
    into a fix pull request on `main`, after which Renovate rebases its own.
-3. Every issue a check of the repository opened for this update (a new setting, a new
+3. Own version pins follow the framework: what the Spring Boot or Quarkus BOM brings gets no
+   pin of our own, and each remaining pin says in a comment why it is there and when it goes.
+   When a framework BOM is raised, Claude reads those comments and removes the pins whose
+   reason is gone, in the same fix pull request.
+4. Every issue a check of the repository opened for this update (a new setting, a new
    client option, a changed API) is answered before the merge: a new key, or an entry
    which says why users do not need it. The answer goes into the same fix pull request.
-4. Claude writes the assessment into a comment on the pull request.
-5. When nothing is left to change and every check of the newest commit is green, Claude
+5. Claude writes the assessment into a comment on the pull request.
+6. When nothing is left to change and every check of the newest commit is green, Claude
    merges, with a merge commit. A breaking change, a new required
    configuration or a change in behaviour which users would notice goes to a human.
 
