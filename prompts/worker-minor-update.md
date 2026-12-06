@@ -34,7 +34,9 @@ red build; a red build only means more to fix.
    Boot or Quarkus BOM manages or brings gets no own pin. If this update raises a framework
    BOM (Spring Boot, Quarkus, a BPMS BOM), read the comment at every own pin of the
    repository: it names the reason and what has to happen for the pin to go. If that has
-   happened with this update, remove the pin in your fix pull request. If this update raises
+   happened with this update, remove the pin in your fix pull request. A pin without such a
+   comment names a library no BOM brings; check it too, because the new BOM may have taken
+   the library on, and then remove it as well. If this update raises
    an own pin of something a BOM already brings, say so instead of merging it.
 4. Answer every issue a check of the repository opened for this update (they name this pull
    request in their "Found in" line): a new key, or an entry which says why users do not need

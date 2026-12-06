@@ -137,7 +137,8 @@ not cover, Spring Boot, Quarkus and the BPMS included:
 3. Own version pins follow the framework: what the Spring Boot or Quarkus BOM brings gets no
    pin of our own, and each remaining pin says in a comment why it is there and when it goes.
    When a framework BOM is raised, Claude reads those comments and removes the pins whose
-   reason is gone, in the same fix pull request.
+   reason is gone, in the same fix pull request. Pins without a comment name libraries no
+   BOM brings; they are checked too, in case the new BOM has taken one on.
 4. Every issue a check of the repository opened for this update (a new setting, a new
    client option, a changed API) is answered before the merge: a new key, or an entry
    which says why users do not need it. The answer goes into the same fix pull request.
