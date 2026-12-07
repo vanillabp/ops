@@ -29,6 +29,12 @@ open pull requests. `gh` is logged in with that token.
    - On an issue: carry on with the work the question was about, as the worker before you
      would have: a new branch `ops/issue-$NUMBER-<short-slug>`, a pull request with
      `Closes #$NUMBER` if it settles the issue, `wait-idle.sh` before every push.
+   - On a weekly report or daily overview of `vanillabp/ops` (label `weekly-report` or
+     `daily-overview`): the questions are in the issue itself, for example a stop list
+     entry without a review date. Settle what the answer settles in `vanillabp/ops`, such
+     as a review date or a removed entry in `STOP-LIST.md`, in a pull request against
+     `vanillabp/ops` which links the issue but does not close it. What belongs to another
+     repository becomes an issue there or a story in its project, as `OPERATIONS.md` says.
    - If the answer says to stop or to leave it, do nothing but say so.
    - If the answer leaves the question open or raises a new one, ask again in a comment which
      starts with `<!-- ops-worker -->`.

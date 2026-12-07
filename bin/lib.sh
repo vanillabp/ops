@@ -70,6 +70,15 @@ slack_post() {
   fi
 }
 
+# remember_slack_thread <repo> <number> <ts> <text>: comments on the issue with the Slack thread
+# of a post about it. The comment counts as a worker's question, so the search for work copies
+# replies in that thread onto the issue and hands them to an answer worker (find-answers.sh).
+remember_slack_thread() {
+  gh_as "$1" issue comment "$2" -R "$1" \
+    --body "$(printf '<!-- ops-worker -->\n%s\n\nReplies in the Slack thread are copied here.\n\n<!-- slack-ts: %s -->' "$4" "$3")" >/dev/null \
+    && summary "Remembered the Slack thread on $1#$2."
+}
+
 # active_workflows <owner/repo>: prints the ids of the repository's active workflows as a JSON
 # array. Runs of a deleted or disabled workflow say nothing about the state of a branch.
 active_workflows() {
