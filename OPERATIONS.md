@@ -333,6 +333,12 @@ The overview lists, in this order:
    items longer than 5 working days in progress or review and items in Ready without
    acceptance criteria.
 
+Pull requests of maintainers come from ongoing development in interactive sessions. The
+overview leaves them out while they change; one which has not changed for three days shows
+up, because it was probably left lying. Pull requests of the workers, of Renovate and of
+contributors always show up. So the overview is about the operations work, and stays short
+enough that people keep reading it.
+
 Only part 2 goes to Slack, one line per item and the link to the issue, and only when it
 differs from part 2 of the previous overview. If nothing changed or nothing needs a
 human, nobody is notified.

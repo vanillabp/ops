@@ -6,7 +6,10 @@ All input is in the directory `data/`:
 - `boards.json`: per project board the number of items per status, the items in In
   progress or In review for more than 5 working days, and the items in Ready without
   acceptance criteria. Already counted; take the numbers as they are.
-- `pull-requests.jsonl`: every open pull request of every repository, except Renovate's.
+- `pull-requests.jsonl`: the open pull requests of every repository, except Renovate's and
+  except those of maintainers which changed in the last three days: those come from ongoing
+  development and are left out on purpose. A maintainer's pull request in the file has lain
+  still for three days or more; say so ("no change for N days").
 - `renovate-pull-requests.jsonl`: every open pull request of Renovate.
 - `issues.jsonl`: every open issue of every repository. `fromCheck` is true for issues a
   check opened (a worker takes those); the others are issues of people. `foundIn` is the
