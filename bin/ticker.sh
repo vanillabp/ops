@@ -5,7 +5,9 @@
 # hours a job may run, and then starts the workflow "Ticker" again, which takes over.
 #
 #   every 15 minutes (:07 :22 :37 :52)         Rerun infrastructure failures
+#   22:00 to 5:59, every 15 min (:02 :17 ...)  Nightly builds (task B2)
 #   working days 6:20 to 20:50, every 30 min   Find work for a worker
+#   working days 6:45 to 20:45, every hour     Merge updates Renovate left (task R2)
 #   every hour at :15                          Weekly report (it decides itself when to write)
 #   3:00                                       Keep the schedules alive
 #   8:00                                       Token reminder (it posts only near the end)
@@ -39,9 +41,19 @@ for _ in $(seq "$minutes"); do
     7 | 22 | 37 | 52) start rerun-infra-failures.yaml ;;
   esac
 
+  if { [ "$hour" -ge 22 ] || [ "$hour" -lt 6 ]; }; then
+    case $minute in
+      2 | 17 | 32 | 47) start nightly-builds.yaml ;;
+    esac
+  fi
+
   if [ "$day" -le 5 ] && { [ "$minute" -eq 20 ] || [ "$minute" -eq 50 ]; } \
       && [ "$hour" -ge 6 ] && [ "$hour" -le 20 ]; then
     start find-work.yaml
+  fi
+
+  if [ "$day" -le 5 ] && [ "$minute" -eq 45 ] && [ "$hour" -ge 6 ] && [ "$hour" -le 20 ]; then
+    start merge-left-updates.yaml
   fi
 
   [ "$minute" -eq 15 ] && start weekly-report.yaml
