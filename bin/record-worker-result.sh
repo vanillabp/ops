@@ -23,20 +23,43 @@ if [ -n "$issue" ]; then
   gh_as vanillabp/ops issue comment "$issue" -R vanillabp/ops --body "$(printf '%s\n\n%s' "$line" "$text")" >/dev/null
 fi
 
+# append_markers <api path of a comment or issue> <lines>: adds hidden lines to its body
+append_markers() {
+  local repo body
+  repo=$(sed -E 's|repos/([^/]+/[^/]+)/.*|\1|' <<< "$1")
+  body=$(gh_as "$repo" api "$1" --jq .body 2>/dev/null) || return 1
+  gh_as "$repo" api -X PATCH "$1" -f body="$(printf '%s\n\n%s' "$body" "$2")" >/dev/null
+}
+
+# api_path <link of a comment, issue or pull request>: its path in the REST API
+api_path() {
+  sed -E -e 's|https://github.com/([^/]+/[^/]+)/(issues\|pull)/[0-9]+#issuecomment-([0-9]+)$|repos/\1/issues/comments/\3|' \
+         -e 's|https://github.com/([^/]+/[^/]+)/(issues\|pull)/([0-9]+)$|repos/\1/issues/\3|' <<< "$1"
+}
+
+# the question the worker linked, or the pull request it opened
+question=$(grep -oE 'https://github.com/[^ )]+#issuecomment-[0-9]+' <<< "$text" | head -n 1)
+pull_request=$(grep -oE 'https://github.com/[^ )#]+/pull/[0-9]+' <<< "$text" | head -n 1)
+
 case "$status" in
   needs-human | failed)
-    # point to the question itself if the worker linked it, else to the target
-    question=$(grep -oE 'https://github.com/[^ )]+#issuecomment-[0-9]+' <<< "$text" | head -n 1)
     slack_post "$(printf 'Worker needs a human: %s %s\n%s\nReply in this thread or on GitHub (replies here are copied to the GitHub issue).' \
       "$REPOSITORY" "$status" "${question:-$URL}")"
-    # the question remembers its Slack thread, so a reply there can be copied onto the issue
-    if [ -n "$question" ] && [ -n "${SLACK_TS:-}" ]; then
-      qrepo=$(sed -E 's|https://github.com/([^/]+/[^/]+)/.*|\1|' <<< "$question")
-      qid=${question##*issuecomment-}
-      body=$(gh_as "$qrepo" api "repos/$qrepo/issues/comments/$qid" --jq .body 2>/dev/null) \
-        && gh_as "$qrepo" api -X PATCH "repos/$qrepo/issues/comments/$qid" \
-             -f body="$(printf '%s\n\n<!-- slack-ts: %s -->' "$body" "$SLACK_TS")" >/dev/null \
-        && summary "The question remembers its Slack thread."
-    fi
     ;;
 esac
+
+# The question remembers its Slack thread, so a reply there can be copied onto the issue, and
+# its Claude session, so the answer worker continues it (see "Sessions" in OPERATIONS.md). A
+# pull request of the worker remembers the session too, for answers in its review.
+markers=""
+[ -n "${SLACK_TS:-}" ] && markers="<!-- slack-ts: $SLACK_TS -->"
+[ -n "${CLAUDE_SESSION:-}" ] && markers=$(printf '%s\n<!-- claude-session: %s -->' "$markers" "$CLAUDE_SESSION")
+markers=$(sed '/^$/d' <<< "$markers")
+if [ -n "$markers" ]; then
+  if [ -n "$question" ]; then
+    append_markers "$(api_path "$question")" "$markers" && summary "The question remembers its thread and session."
+  elif [ -n "$pull_request" ] && [ -n "${CLAUDE_SESSION:-}" ] && [[ $status =~ ^(pull-request|pushed)$ ]]; then
+    append_markers "$(api_path "$pull_request")" "<!-- claude-session: $CLAUDE_SESSION -->" \
+      && summary "The pull request remembers its session."
+  fi
+fi

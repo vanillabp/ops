@@ -308,6 +308,23 @@ once per comment. Only comments and reviews of people with write access (author
 association OWNER, MEMBER or COLLABORATOR) and replies copied from the VanillaBP Slack
 channel count as answers; a worker takes no instructions from anybody else.
 
+### Sessions
+
+A worker which asks a question usually knows much more than its question says: what it
+looked at, what it ruled out, why it asks. So the answer continues the session of the
+question instead of starting afresh. Every Claude run of a worker and of the daily overview
+keeps its session file as the artifact `claude-session` of its run, for 7 days
+(`.github/actions/save-claude-session`). The question comment, the worker's pull request
+or the overview issue remembers it as a hidden line `<!-- claude-session: <run>/<id> -->`.
+The `answer` worker finds the newest such line in the thread (`bin/find-session.sh`),
+downloads the session and resumes it with `claude --resume`, with Opus also for a session
+Sonnet started. The machine is new, so only the conversation comes back, not the checkouts
+or builds; `prompts/resumed.md` tells the worker so.
+
+GitHub stays the record: a session is only a shortcut. After a week the artifact is gone,
+and an answer starts afresh from the thread, as before. The weekly report is a script and
+has no session.
+
 ## O. Daily overview (Claude)
 
 Trigger: every morning.

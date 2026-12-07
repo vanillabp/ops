@@ -1,0 +1,43 @@
+# Brings back the Claude session a question was asked in, saved by save-claude-session in an
+# earlier run, so the answer worker continues it. Gives no id if the session is gone (older
+# than a week) or the thread names none; the worker then starts afresh, as before.
+name: Resume a Claude session
+description: Downloads the artifact claude-session of an earlier run into the project of a directory
+
+inputs:
+  directory:
+    description: The directory Claude will run in
+    required: true
+  session:
+    description: <run id>/<session id>, as the question remembers it
+    required: true
+  github-token:
+    description: A token which may read the artifacts of this repository
+    required: true
+
+outputs:
+  id:
+    description: The session id to resume, or empty
+    value: ${{ steps.get.outputs.id }}
+
+runs:
+  using: composite
+  steps:
+    - id: get
+      shell: bash
+      env:
+        DIRECTORY: ${{ inputs.directory }}
+        SESSION: ${{ inputs.session }}
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPOSITORY: ${{ github.repository }}
+      run: |
+        run=${SESSION%%/*} id=${SESSION#*/}
+        dir="$HOME/.claude/projects/$(sed 's|[/.]|-|g' <<< "$DIRECTORY")"
+        mkdir -p "$dir"
+        if [ -n "$SESSION" ] && gh run download "$run" -R "$REPOSITORY" -n claude-session -D "$dir" 2>/dev/null \
+            && [ -s "$dir/$id.jsonl" ]; then
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "Resuming session $id of run $run."
+        else
+          echo "No session to resume; the worker starts afresh."
+        fi
