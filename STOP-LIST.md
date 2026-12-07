@@ -4,10 +4,10 @@ Versions listed here are not merged, neither directly nor indirectly. "Indirectl
 an update to another dependency whose new version needs one of these versions. Example:
 a library release built against Spring Boot 4.2 is blocked as long as Spring Boot 4.2 is.
 
-| Dependency  | Packages                              | Blocked from | Why                                   | Review on |
-|-------------|---------------------------------------|--------------|---------------------------------------|-----------|
-| Spring Boot | `org.springframework.boot:`           | 4.2          | VanillaBP 2.0 targets Spring Boot 4.1 | open      |
-| Quarkus     | `io.quarkus:`, `io.quarkus.platform:` | 4.0          | Not planned for VanillaBP 2.0         | open      |
+| Dependency  | Packages                              | Blocked from | Why                                   | Review on  |
+|-------------|---------------------------------------|--------------|---------------------------------------|------------|
+| Spring Boot | `org.springframework.boot:`           | 4.2          | VanillaBP 2.0 targets Spring Boot 4.1 | 2026-12-09 |
+| Quarkus     | `io.quarkus:`, `io.quarkus.platform:` | 4.0          | Not planned for VanillaBP 2.0         | 2026-12-09 |
 
 The column "Packages" names the beginnings of the Maven coordinates of a dependency. A script
 reads it to find the direct case (task R1 of OPERATIONS.md); the indirect case needs a
