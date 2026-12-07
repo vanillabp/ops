@@ -120,8 +120,12 @@ back is the rule working.
 ### R2. What Renovate merges by itself (Script)
 
 The preset `vanillabp/renovate-config` merges patch updates, and minors of build plugins,
-test libraries and GitHub Actions. The script only catches what Renovate left: green,
-mergeable pull requests of these kinds older than a day are merged.
+test libraries and GitHub Actions. The script only catches what Renovate left: a pull
+request of Renovate whose text says "Automerge: Enabled", opened more than a day ago, not
+labelled `stop-list`, mergeable, and with every check green (none at all is not green), is
+merged with a merge commit (`bin/merge-left-updates.sh`, workflow "Merge updates Renovate
+left", every hour on working days). One merge per call and only while a build slot is free,
+because the merge starts a main build. The merge is noted on the open daily overview.
 
 ### R3. Minor and major updates (Claude)
 
@@ -206,9 +210,15 @@ Maven Central's block longer.
 ### B2. Run the periodic builds at night, one after the other (Script)
 
 Nightly builds, freshness checks and syncs run at night, so the day stays free for
-feature work. They are started by one scheduler in this repository instead of a
-`schedule` trigger in each repository. It starts the next workflow only when no run is
-queued or running in any of the repositories above.
+feature work. GitHub starts `schedule` triggers late at busy times, sometimes into the
+morning, so they are started by one scheduler in this repository instead:
+`bin/run-nightly.sh`, called by the ticker every 15 minutes from 22:00 to 6:00 Vienna time
+(workflow "Nightly builds"). It starts the workflows of `nightly.txt` in their order, as
+many as there are free slots: at most two builds at a time across all repositories, a
+blueprints run counts as two, and a build which waits for a slot is not overtaken. A
+workflow counts as done for the night once it was started since 22:00, by a schedule or by
+hand; a disabled workflow is left out. A line of `nightly.txt` may name the weekdays it
+runs on (`load-run.yaml` on Mondays).
 
 Builds of pull requests and pushes during the day are not serialized by the scheduler.
 The person or agent who does the feature work coordinates them.
@@ -568,8 +578,8 @@ the rollout: update it in the pull request which changes a task.
 | R3   | Worker checks minor updates and merges them                               | running |
 | R4   | Worker fixes red Renovate pull requests by a fix on `main`                | in R3   |
 | R5   | Worker takes Camunda 8 client updates through their steps                 | in R3   |
-| B2   | Periodic builds of all repositories at night, one after the other         | open    |
-| R2   | Merge green pull requests Renovate left although it should merge them     | open    |
+| B2   | Periodic builds of all repositories at night, two slots, in order         | running |
+| R2   | Merge green pull requests Renovate left although it should merge them     | running |
 | L    | A worker which hits the subscription limit stops and notes it             | open    |
 | B4   | Fork syncs: approve waiting runs, resolve conflicts of `generated`        | open    |
 | B5   | Report changes of the runner image and the JDK                            | open    |
@@ -582,7 +592,8 @@ the rollout: update it in the pull request which changes a task.
 | C2   | Delete old runs of this repository                                        | running |
 | C    | List stale branches (merged ones are deleted already)                     | open    |
 
-Next in this order: B2 and R2, then the issues of users, then the rest. R4 (red Renovate
+Next in this order: the issues of users, then the rest. B2 still needs one pull request
+per repository which removes its `schedule` trigger, once the scheduler has run a night. R4 (red Renovate
 pull requests) and R5 (Camunda 8 client updates) are part of R3 now: a red build goes
 through the same steps, and the R3 worker follows the Camunda 8 steps of its skill.
 

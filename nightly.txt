@@ -1,0 +1,29 @@
+# The periodic builds of task B2, started at night by bin/run-nightly.sh in this order, at most
+# two at a time (a blueprints run counts as two). The order follows the dependencies: syncs
+# before the builds of the forks they feed, the platform users after the adapters.
+#
+# <owner/repo> <workflow file> [days: 1-7, Monday is 1; all days if left out]
+vanillabp/camunda7-adapter nightly-platform-snapshot.yaml
+vanillabp/camunda8-adapter line-matrix.yaml
+vanillabp/process-engine-api-adapter nightly-platform-snapshot.yaml
+vanillabp/hazelcast-shared-election-cache nightly-platform-snapshot.yaml
+vanillabp/gruelbox-phase-two-outbox nightly-platform-snapshot.yaml
+vanillabp/cibseven-adapter sync-from-camunda7.yaml
+vanillabp/operaton-adapter nightly-platform-snapshot.yaml
+vanillabp/operaton-adapter nightly-next-operaton.yaml
+vanillabp/cibseven-adapter nightly-platform-snapshot.yaml
+vanillabp/cibseven-adapter nightly-next-cibseven.yaml
+vanillabp/adapter-platform-integration load-run.yaml 1
+vanillabp/business-cockpit nightly-build.yaml
+vanillabp/business-cockpit chain-check.yaml
+vanillabp/business-cockpit-camunda7-adapter nightly-build.yaml
+vanillabp/business-cockpit-camunda8-adapter line-matrix.yaml
+vanillabp/business-cockpit-camunda8-adapter client-api-changes.yaml
+vanillabp/business-cockpit-process-engine-api-adapter nightly-build.yaml
+vanillabp/business-cockpit-cibseven-adapter sync-from-camunda7.yaml
+vanillabp/business-cockpit-operaton-adapter nightly-build.yaml
+vanillabp/business-cockpit-cibseven-adapter nightly-build.yaml
+vanillabp-blueprints/blueprints nightly.yaml
+vanillabp-blueprints/blueprints cockpit-applications.yaml
+vanillabp-blueprints/blueprints cockpit-application-proxy.yaml
+vanillabp/development-workspace update-submodules.yml
