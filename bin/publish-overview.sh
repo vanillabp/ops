@@ -39,6 +39,8 @@ fi
 summary_now=""
 [ -s "$dir/slack.txt" ] && summary_now=$(cat "$dir/slack.txt")
 printf '\n<!-- slack-summary: %s -->\n' "$(printf '%s' "$summary_now" | base64 -w0)" >> "$dir/overview.md"
+# the Claude session which wrote it, so an answer to the overview can continue it
+[ -n "${CLAUDE_SESSION:-}" ] && printf '<!-- claude-session: %s -->\n' "$CLAUDE_SESSION" >> "$dir/overview.md"
 
 url=$(ops issue create -R vanillabp/ops --title "Daily overview $date" --label daily-overview --body-file "$dir/overview.md")
 summary "Opened $url"

@@ -67,6 +67,12 @@ jobs:
             --allowedTools "Read,Write,Glob,Grep" \
             --disallowedTools "Bash,WebFetch,WebSearch"
 
+      # An answer to the overview continues this session (see "Sessions" in OPERATIONS.md)
+      - name: Save the session
+        uses: ./.github/actions/save-claude-session
+        with:
+          directory: ${{ github.workspace }}
+
       - name: Publish the overview
         env:
           GH_TOKEN_VANILLABP: ${{ steps.vanillabp.outputs.token }}
