@@ -70,10 +70,18 @@ rm "$out/projects.raw.json"
 : > "$out/issues.jsonl"
 : > "$out/red-runs.jsonl"
 : > "$out/runs-waiting-for-approval.jsonl"
+# A pull request of a maintainer which changed in the last three days comes from ongoing
+# development in an interactive session; the overview leaves it out to stay short. Once it
+# lies still for three days it shows up, because then it was probably forgotten.
+quiet_since=$(date -u -d '-3 days' +%FT%TZ)
 for repo in $(repos); do
+  in_development=$(gh_as "$repo" api "repos/$repo/pulls?state=open&per_page=100" \
+    --jq "[.[] | select(.user.type == \"User\" and (.author_association | IN(\"OWNER\", \"MEMBER\", \"COLLABORATOR\"))
+                 and .updated_at > \"$quiet_since\") | .number]" 2>/dev/null || echo '[]')
   gh_as "$repo" pr list -R "$repo" --state open --limit 100 --search "-author:app/renovate" \
     --json number,title,url,author,isDraft,createdAt,updatedAt,reviewDecision,mergeStateStatus,labels \
-    --jq ".[] | . + {repository: \"$repo\", author: .author.login, labels: [.labels[].name]}" \
+    --jq ".[] | select(.number as \$n | ${in_development:-[]} | index(\$n) | not)
+          | . + {repository: \"$repo\", author: .author.login, labels: [.labels[].name]}" \
     >> "$out/pull-requests.jsonl" 2>/dev/null
 
   gh_as "$repo" pr list -R "$repo" --state open --limit 100 --author app/renovate \
