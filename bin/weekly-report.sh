@@ -90,11 +90,11 @@ else
   usage_line="Claude weekly limit: could not be read"
 fi
 if [ -s "$slack" ]; then
-  text=$(printf '%s: needs a human\n%s\n%s\nPlease reply in this thread.\n%s' "$title" "$usage_line" "$(sed 's/^/• /' "$slack")" "$url")
+  text=$(printf '%s: needs a human\n%s\n%s\nPlease reply in this thread (replies are copied to the GitHub issue).\n%s' "$title" "$usage_line" "$(sed 's/^/• /' "$slack")" "$url")
 else
   text=$(printf '%s\n%s\n%s' "$title" "$usage_line" "$url")
 fi
 slack_post "$text"
 if [ -s "$slack" ] && [ -n "${SLACK_TS:-}" ]; then
-  remember_slack_thread vanillabp/ops "${url##*/}" "$SLACK_TS" "The questions of this report went to Slack."
+  remember_slack_thread vanillabp/ops "${url##*/}" "$SLACK_TS"
 fi

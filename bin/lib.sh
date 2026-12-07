@@ -70,12 +70,14 @@ slack_post() {
   fi
 }
 
-# remember_slack_thread <repo> <number> <ts> <text>: comments on the issue with the Slack thread
-# of a post about it. The comment counts as a worker's question, so the search for work copies
-# replies in that thread onto the issue and hands them to an answer worker (find-answers.sh).
+# remember_slack_thread <repo> <number> <ts>: adds the Slack thread of a post about an issue
+# of this repository to its body, as a hidden line. Then the search for work copies replies in
+# that thread onto the issue and hands them to an answer worker (find-answers.sh).
 remember_slack_thread() {
-  gh_as "$1" issue comment "$2" -R "$1" \
-    --body "$(printf '<!-- ops-worker -->\n%s\n\nReplies in the Slack thread are copied here.\n\n<!-- slack-ts: %s -->' "$4" "$3")" >/dev/null \
+  local body
+  body=$(gh_as "$1" api "repos/$1/issues/$2" --jq .body) || return 0
+  grep -qF "<!-- slack-ts: $3 -->" <<< "$body" && return 0
+  gh_as "$1" api -X PATCH "repos/$1/issues/$2" -f body="$(printf '%s\n\n<!-- slack-ts: %s -->' "$body" "$3")" >/dev/null \
     && summary "Remembered the Slack thread on $1#$2."
 }
 
