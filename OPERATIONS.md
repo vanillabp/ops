@@ -307,6 +307,13 @@ never merges, closes or cancels anything, and calls `bin/wait-idle.sh` before ev
 Its result goes as a comment on the open daily overview issue, and to Slack if a human has
 to act.
 
+The token of a worker's checkout reaches only its target. When the fix belongs in another
+repository of the three organizations, the worker clones it with `bin/check-out.sh` and
+runs `gh` for it with `bin/gh-in.sh`, both with the token of that organization, and opens
+its pull request there under the same rules (`prompts/other-repositories.md`). Before it
+changes anything it looks for work already under way (an open pull request, a branch, a
+story In progress) and points to that instead of starting a second fix.
+
 A worker asks with a comment on the issue or pull request which starts with
 `<!-- ops-worker -->`. Its Slack message links that comment, and the comment remembers the
 Slack thread (`<!-- slack-ts: ... -->`). The search for work copies each reply in that

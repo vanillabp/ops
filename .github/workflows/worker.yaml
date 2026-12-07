@@ -147,6 +147,9 @@ jobs:
           export NUMBER=${TARGET%@*} ANSWER_URL=$ISSUE_URL
           prompt=$(envsubst '$REPOSITORY $TARGET $NUMBER $ISSUE_URL $RUN_URL $ANSWER_URL $OPS_DIR $REPO_DIR $OUT_DIR' \
             < "$OPS_DIR/prompts/worker-$KIND.md")
+          prompt="$prompt
+
+          $(cat "$OPS_DIR/prompts/other-repositories.md")"
           resume=()
           if [ -n "$RESUME" ]; then
             resume=(--resume "$RESUME")
