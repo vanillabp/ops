@@ -52,6 +52,7 @@ if [ -z "$summary_now" ]; then
 elif [ "$summary_now" = "$previous_summary" ]; then
   summary "Slack not posted: the summary is the same as the one of the previous overview."
 else
-  text=$(printf 'Daily overview %s: needs a human\n%s\n%s' "$date" "$(sed 's/^/• /' "$dir/slack.txt")" "$url")
+  text=$(printf 'Daily overview %s: needs a human\n%s\n%s\nPlease reply in this thread.' "$date" "$(sed 's/^/• /' "$dir/slack.txt")" "$url")
   slack_post "$text"
+  [ -n "${SLACK_TS:-}" ] && remember_slack_thread vanillabp/ops "${url##*/}" "$SLACK_TS" "What needs a human went to Slack."
 fi

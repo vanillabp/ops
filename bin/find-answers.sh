@@ -72,12 +72,35 @@ newest_answer() {
       done | tail -n 1
 }
 
+# link_report_posts: a weekly report or daily overview of this repository which went to Slack
+# without a remembered thread (posted before the reports remembered it) gets the comment now.
+# The post is found in the channel by the link to the issue.
+link_report_posts() {
+  [ "${SLACK_BOT_TOKEN:-}" ] || return 0
+  local since number url created ts
+  since=$(date -u -d '-3 days' +%FT%TZ)
+  gh_as vanillabp/ops issue list -R vanillabp/ops --state open --limit 30 --json number,url,createdAt,labels \
+    --jq ".[] | select(.createdAt > \"$since\")
+          | select([.labels[].name] | (index(\"weekly-report\") or index(\"daily-overview\")))
+          | \"\(.number) \(.url) \(.createdAt)\"" 2>/dev/null \
+    | while read -r number url created; do
+        gh_as vanillabp/ops api "repos/vanillabp/ops/issues/$number/comments?per_page=100" --jq '.[].body' 2>/dev/null \
+          | grep -q '<!-- slack-ts: ' && continue
+        ts=$(curl -sS -G https://slack.com/api/conversations.history \
+          -H "Authorization: Bearer $SLACK_BOT_TOKEN" \
+          --data-urlencode "channel=$SLACK_CHANNEL_ID" \
+          --data-urlencode "oldest=$(( $(date -u -d "$created" +%s) - 60 ))" --data-urlencode limit=200 2>/dev/null \
+          | jq -r --arg url "$url" '[.messages[]? | select(.bot_id and (.text | contains($url)))] | last | .ts // empty')
+        [ -n "$ts" ] && remember_slack_thread vanillabp/ops "$number" "$ts" "This issue went to Slack."
+      done
+}
+
 # find_answers: starts a worker for the first unanswered answer and exits, or returns
 find_answers() {
   local repo number is_pr answer id url since
   since=$(date -u -d '-14 days' +%F)
+  link_report_posts
   for repo in $(repos); do
-    [ "$repo" = vanillabp/ops ] && continue
     # open issues and pull requests touched in the last two weeks; the questions are found in
     # their comments, because GitHub's search does not find comments of apps
     while read -r number is_pr author; do

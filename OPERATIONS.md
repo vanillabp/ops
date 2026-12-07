@@ -354,8 +354,12 @@ lists:
 3. The week in numbers: runs rerun after an infrastructure failure, and more as the later
    stages add their work.
 
-It goes to Slack if it has a question from part 2, if the usage is 80 % or more, or if
-the usage could not be read.
+It always goes to Slack with the usage line, and with the questions of part 2 and a
+warning if the usage is 80 % or more or could not be read. A report with questions
+remembers its Slack thread like a worker's question (see "Workers"), so a reply in that
+thread reaches the issue and an `answer` worker; the daily overview does the same when it
+goes to Slack. A report or overview posted before this rule gets its thread found in the
+channel by the link to the issue.
 
 The usage comes from the status line of Claude Code, the only documented machine-readable
 source (`rate_limits.seven_day` in the JSON it hands to the status line command). Claude

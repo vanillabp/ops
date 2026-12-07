@@ -83,7 +83,18 @@ gh_as vanillabp/ops label create weekly-report -R vanillabp/ops --color D4C5F9 \
 url=$(gh_as vanillabp/ops issue create -R vanillabp/ops --title "$title" --label weekly-report --body-file "$body")
 summary "Opened $url"
 
+# The usage always goes to Slack, the questions with it
+if [ -n "$usage" ]; then
+  usage_line=$(jq -r '"Claude weekly limit: \(.sevenDay.utilization | round) % used, starts again \(.sevenDay.resetsAt)"' <<< "$usage")
+else
+  usage_line="Claude weekly limit: could not be read"
+fi
 if [ -s "$slack" ]; then
-  text=$(printf '%s: needs a human\n%s\n%s' "$title" "$(sed 's/^/• /' "$slack")" "$url")
-  slack_post "$text"
+  text=$(printf '%s: needs a human\n%s\n%s\nPlease reply in this thread.\n%s' "$title" "$usage_line" "$(sed 's/^/• /' "$slack")" "$url")
+else
+  text=$(printf '%s\n%s\n%s' "$title" "$usage_line" "$url")
+fi
+slack_post "$text"
+if [ -s "$slack" ] && [ -n "${SLACK_TS:-}" ]; then
+  remember_slack_thread vanillabp/ops "${url##*/}" "$SLACK_TS" "The questions of this report went to Slack."
 fi
