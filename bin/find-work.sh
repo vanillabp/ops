@@ -31,6 +31,12 @@ fi
 recent=$(ops run list -R vanillabp/ops -w worker.yaml -L 200 --json displayTitle,createdAt \
   --jq ".[] | select(.createdAt > \"$(date -u -d '-7 days' +%FT%TZ)\") | .displayTitle")
 taken() { grep -qxF "Worker $1 $2" <<< "$recent"; }
+recent_runs=$(ops run list -R vanillabp/ops -w worker.yaml -L 200 --json displayTitle,createdAt)
+# answered_since <repo#number> <time>: did an answer worker start on that thread after <time>?
+answered_since() {
+  jq -e --arg prefix "Worker answer $1@" --arg time "$2" \
+    'any(.[]; (.displayTitle | startswith($prefix)) and .createdAt > $time)' <<< "${recent_runs:-[]}" >/dev/null
+}
 
 start() {
   if [ -n "${DRY_RUN:-}" ]; then

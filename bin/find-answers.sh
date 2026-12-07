@@ -37,13 +37,14 @@ copy_slack_replies() {
   done
 }
 
-# newest_answer <repo> <number> <is_pr>: prints "<id> <url>" of the newest trusted comment or
+# newest_answer <repo> <number> <is_pr>: prints "<id> <url> <time>" of the newest trusted comment or
 # review after the worker's last question or last word, or nothing
 newest_answer() {
   local repo=$1 number=$2 is_pr=$3 comments items
   comments=$(gh_as "$repo" api "repos/$repo/issues/$number/comments?per_page=100" \
     --jq '[.[] | {id, login: .user.login, assoc: .author_association, body, at: .created_at, url: .html_url}]' 2>/dev/null) || return
-  [ "${SLACK_BOT_TOKEN:-}" ] && copy_slack_replies "$repo" "$comments" "$number" \
+  # its log lines go to stderr: the caller reads the answer from stdout
+  [ "${SLACK_BOT_TOKEN:-}" ] && copy_slack_replies "$repo" "$comments" "$number" >&2 \
     && comments=$(gh_as "$repo" api "repos/$repo/issues/$number/comments?per_page=100" \
       --jq '[.[] | {id, login: .user.login, assoc: .author_association, body, at: .created_at, url: .html_url}]' 2>/dev/null)
   items=$comments
@@ -67,7 +68,7 @@ newest_answer() {
   jq -c --arg since "$since" '[.[] | select(.at > $since)] | sort_by(.at) | .[]' <<< "$items" \
     | while read -r item; do
         if trusted "$(jq -r .assoc <<< "$item")" "$(jq -r .login <<< "$item")" "$(jq -r .body <<< "$item")"; then
-          jq -r '"\(.id) \(.url)"' <<< "$item"
+          jq -r '"\(.id) \(.url) \(.at)"' <<< "$item"
         fi
       done | tail -n 1
 }
@@ -97,7 +98,7 @@ link_report_posts() {
 
 # find_answers: starts a worker for the first unanswered answer and exits, or returns
 find_answers() {
-  local repo number is_pr answer id url since
+  local repo number is_pr answer id url at since
   since=$(date -u -d '-14 days' +%F)
   link_report_posts
   for repo in $(repos); do
@@ -110,8 +111,10 @@ find_answers() {
       [ "$is_pr" = true ] && [ "$author" != "$bot" ] && is_pr=false
       answer=$(newest_answer "$repo" "$number" "$is_pr")
       [ -n "$answer" ] || continue
-      read -r id url <<< "$answer"
+      read -r id url at <<< "$answer"
       taken answer "$repo#$number@$id" && continue
+      # a worker started on this thread after the answer has read it already
+      answered_since "$repo#$number" "$at" && continue
       start answer "$repo" "$number@$id" "$url"
     done < <(gh_as "$repo" api "repos/$repo/issues?state=open&since=${since}T00:00:00Z&per_page=100" \
       --jq '.[] | select(.user.login != "renovate[bot]") | "\(.number) \(.pull_request != null) \(.user.login)"' 2>/dev/null)
