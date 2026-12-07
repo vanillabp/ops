@@ -46,8 +46,29 @@ take_turn() {
   ) 9> "$turn_file.lock"
 }
 
+# shared_running_builds: running_builds, asked at most every 90 seconds for all waiters together.
+# Each round costs one API call per repository, and ten waiters asking on their own used up the
+# hourly API limit of the account. A failed answer is not kept, and fails here as well.
+shared_running_builds() {
+  local cache="$turn_file.running"
+  (
+    flock 8
+    if [ -z "$(find "$cache" -newermt '-90 seconds' 2>/dev/null)" ]; then
+      running_builds > "$cache.new" || { rm -f "$cache.new"; exit 1; }
+      mv "$cache.new" "$cache"
+    fi
+    cat "$cache"
+  ) 8> "$turn_file.running.lock"
+}
+
+blocking=""
 for _ in $(seq 180); do
-  running=$(running_builds)
+  if ! running=$(shared_running_builds); then
+    # Usually the API limit: it comes back within the hour, and asking again sooner costs more
+    echo "GitHub gave no answer, perhaps the API limit; asking again later ($(date -u +%H:%M) UTC)"
+    sleep $((240 + RANDOM % 60))
+    continue
+  fi
   weight=$(awk '{ s += $2 } END { print s + 0 }' <<< "$running")
   if [ "$weight" -lt "$max" ] && take_turn "$weight"; then
     exit 0

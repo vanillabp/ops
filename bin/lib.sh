@@ -24,18 +24,26 @@ gh_as() {
   GH_TOKEN="$(token_for "$repo")" gh "$@"
 }
 
-# busy: prints the first repository with a run queued or in progress, and fails if there is none.
+# runs_of <repo>: prints the number of queued or running runs of the repository. Fails if GitHub
+# gives no number: an exhausted API limit answers 403 with a JSON body, and a body that is not a
+# number must never read as "nothing runs".
+runs_of() {
+  local count
+  count=$(gh_as "$1" api "repos/$1/actions/runs?per_page=20" \
+    --jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress")] | length' 2>/dev/null) \
+    && [[ "$count" =~ ^[0-9]+$ ]] && echo "$count"
+}
+
+# running_builds: prints "<repo> <weight>" for each repository with a queued or running run, and
+# fails if GitHub did not answer for one of them. A blueprints run weighs 2: its matrix downloads
+# the most from Maven Central and fills the shared CI cache, so it runs alone (see wait-idle.sh).
 # The runs of this repository are left out, because the caller is one of them.
-# running_builds: prints "<repo> <weight>" for each repository with a queued or running run.
-# A blueprints run weighs 2: its matrix downloads the most from Maven Central and fills the
-# shared CI cache, so it runs alone (see wait-idle.sh).
 running_builds() {
   local repo count
   for repo in $(repos); do
     [ "$repo" = vanillabp/ops ] && continue
-    count=$(gh_as "$repo" api "repos/$repo/actions/runs?per_page=20" \
-      --jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress")] | length' 2>/dev/null)
-    if [ "${count:-0}" -gt 0 ]; then
+    count=$(runs_of "$repo") || return 1
+    if [ "$count" -gt 0 ]; then
       case "$repo" in
         vanillabp-blueprints/blueprints) echo "$repo 2" ;;
         *) echo "$repo 1" ;;
@@ -44,13 +52,13 @@ running_builds() {
   done
 }
 
+# busy: prints the first repository with a run queued or in progress, and fails if there is none.
+# A repository GitHub gave no answer for counts as busy.
 busy() {
   local repo count
   for repo in $(repos); do
     [ "$repo" = vanillabp/ops ] && continue
-    count=$(gh_as "$repo" api "repos/$repo/actions/runs?per_page=20" \
-      --jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress")] | length' 2>/dev/null)
-    if [ "${count:-0}" -gt 0 ]; then
+    if ! count=$(runs_of "$repo") || [ "$count" -gt 0 ]; then
       echo "$repo"
       return 0
     fi
