@@ -26,6 +26,24 @@ gh_as() {
 
 # busy: prints the first repository with a run queued or in progress, and fails if there is none.
 # The runs of this repository are left out, because the caller is one of them.
+# running_builds: prints "<repo> <weight>" for each repository with a queued or running run.
+# A blueprints run weighs 2: its matrix downloads the most from Maven Central and fills the
+# shared CI cache, so it runs alone (see wait-idle.sh).
+running_builds() {
+  local repo count
+  for repo in $(repos); do
+    [ "$repo" = vanillabp/ops ] && continue
+    count=$(gh_as "$repo" api "repos/$repo/actions/runs?per_page=20" \
+      --jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress")] | length' 2>/dev/null)
+    if [ "${count:-0}" -gt 0 ]; then
+      case "$repo" in
+        vanillabp-blueprints/blueprints) echo "$repo 2" ;;
+        *) echo "$repo 1" ;;
+      esac
+    fi
+  done
+}
+
 busy() {
   local repo count
   for repo in $(repos); do

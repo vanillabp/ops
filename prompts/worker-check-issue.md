@@ -31,7 +31,7 @@ push branches and open pull requests. `gh` is logged in with that token.
 5. Make the change on a new branch `ops/issue-$TARGET-<short-slug>`. Build and test only what
    the change touches, with Maven 3.9 (`mvn` on the PATH is 3.9.16), `-pl <module> -am`, and the
    repository's own checks (Spotless, scripts under `bin/`). Stop what you start.
-6. Right before every push run `$OPS_DIR/bin/wait-idle.sh`: only one build may run at a time
+6. Right before every push run `$OPS_DIR/bin/wait-idle.sh`: at most two builds may run at a time
    across all repositories. Then push and open a pull request with `gh pr create`. Its text is
    plain English and says what changed and why, ends with `Closes #$TARGET` if it settles the
    issue, and its last line is `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.

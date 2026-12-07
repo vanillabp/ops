@@ -1,18 +1,22 @@
 #!/bin/bash
-# Waits until no run is queued or in progress in any repository of repos.txt, at most six hours.
-# A worker calls it right before every push, because only one build may run at a time.
+# Waits until fewer than two builds run in the repositories of repos.txt, at most six hours.
+# A worker calls it right before every push and merge. Two builds at a time keep the waits
+# short without asking too much of Maven Central (HTTP 429). A blueprints run counts as two,
+# so it runs alone. MAX_BUILDS changes the limit.
 #
-# Several waiters see "idle" in the same moment, and a build needs a minute before GitHub lists it.
-# So the waiters line up: each one enters a queue file named after its start time, and only the
-# oldest waiter still alive may take the turn. Taking the turn touches a turn file under a lock,
-# and every other waiter counts as busy until the turn is five minutes old. By then the build of
-# the first one is listed. The queue keeps a script that waits for long from losing every round.
+# Several waiters see a free slot in the same moment, and a build needs a minute before GitHub
+# lists it. So the waiters line up: each one enters a queue file named after its start time,
+# and only the oldest waiter still alive may take a slot. Taking a slot leaves a turn file
+# under a lock, and a turn file younger than three minutes counts as a running build. By then
+# the build is listed. The queue keeps a script that waits for long from losing every round.
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 
+max=${MAX_BUILDS:-2}
 turn_file=${WAIT_IDLE_TURN_FILE:-/tmp/vanillabp-ci-turn}
 queue_dir="$turn_file.queue"
-mkdir -p "$queue_dir"
+turns_dir="$turn_file.turns"
+mkdir -p "$queue_dir" "$turns_dir"
 my_place="$queue_dir/$(date +%s%N)-$$"
 touch "$my_place"
 trap 'rm -f "$my_place"' EXIT
@@ -30,23 +34,26 @@ first_in_line() {
   return 1
 }
 
+# take_turn <weight of the running builds>: takes a slot if one is free and this waiter is first
 take_turn() {
   (
     flock 9
     first_in_line || exit 1
-    if [ -f "$turn_file" ] && [ $(($(date +%s) - $(stat -c %Y "$turn_file"))) -lt 300 ]; then
-      exit 1
-    fi
-    touch "$turn_file"
+    find "$turns_dir" -type f -mmin +3 -delete
+    recent=$(find "$turns_dir" -type f | wc -l)
+    [ $(($1 + recent)) -lt "$max" ] || exit 1
+    touch "$turns_dir/$(date +%s%N)-$$"
   ) 9> "$turn_file.lock"
 }
 
 for _ in $(seq 180); do
-  if ! blocking=$(busy); then
-    take_turn && exit 0
-    blocking="an earlier waiter's"
+  running=$(running_builds)
+  weight=$(awk '{ s += $2 } END { print s + 0 }' <<< "$running")
+  if [ "$weight" -lt "$max" ] && take_turn "$weight"; then
+    exit 0
   fi
-  echo "Waiting, $blocking builds ($(date -u +%H:%M) UTC)"
+  blocking=$(awk '{ print $1 }' <<< "$running" | paste -sd, -)
+  echo "Waiting, ${blocking:-a waiter ahead in line} builds ($(date -u +%H:%M) UTC)"
   sleep $((100 + RANDOM % 40))
 done
 echo "Still busy after six hours: $blocking" >&2
