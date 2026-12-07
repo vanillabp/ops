@@ -300,7 +300,9 @@ to act.
 A worker asks with a comment on the issue or pull request which starts with
 `<!-- ops-worker -->`. Its Slack message links that comment, and the comment remembers the
 Slack thread (`<!-- slack-ts: ... -->`). The search for work copies each reply in that
-thread onto the issue as "Answer from Slack by ...", once. Then a maintainer's comment
+thread onto the issue as "Answer from <@user> ...", once, translated into English by
+Haiku (the original follows, folded, if it was not English). The comment does not name
+Slack, because readers of the issue cannot see the channel. Then a maintainer's comment
 after the question, on GitHub or copied from Slack, starts an `answer` worker for it,
 once per comment. Only comments and reviews of people with write access (author
 association OWNER, MEMBER or COLLABORATOR) and replies copied from the VanillaBP Slack
@@ -362,9 +364,10 @@ lists:
 
 It always goes to Slack with the usage line, and with the questions of part 2 and a
 warning if the usage is 80 % or more or could not be read. A report with questions
-remembers its Slack thread like a worker's question (see "Workers"), so a reply in that
-thread reaches the issue and an `answer` worker; the daily overview does the same when it
-goes to Slack. A report or overview posted before this rule gets its thread found in the
+remembers its Slack thread as a hidden line in the issue body, so a reply in that thread
+reaches the issue and an `answer` worker, as for a worker's question (see "Workers"); the
+daily overview does the same when it goes to Slack. No visible comment on the issue names
+Slack. A report or overview posted before this rule gets its thread found in the
 channel by the link to the issue.
 
 The usage comes from the status line of Claude Code, the only documented machine-readable
@@ -503,7 +506,7 @@ The answer can be given in either place:
 - As a comment on the issue or pull request. The `issue_comment` event starts the worker
   for that question at once.
 - As a reply in the Slack thread of the question. Every question ends with "Please reply
-  in this thread", because only a thread reply belongs to one question for sure. Slack
+  in this thread (replies are copied to the GitHub issue)", because only a thread reply belongs to one question for sure. Slack
   does not notify the workers. A script without AI looks for new replies every 15
   minutes, on working days from 7:00 to 20:00 Vienna time, with `conversations.replies`
   on the threads of the open questions. Only when it finds a new reply does it start the

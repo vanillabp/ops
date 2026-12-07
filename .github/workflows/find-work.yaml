@@ -45,4 +45,6 @@ jobs:
           GH_TOKEN_PHACTUM: ${{ steps.phactum.outputs.token }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_CHANNEL_ID: ${{ vars.SLACK_CHANNEL_ID }}
+          # only to translate replies copied from Slack into English, with Haiku
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: bin/find-work.sh

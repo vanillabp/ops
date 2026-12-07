@@ -27,7 +27,7 @@ case "$status" in
   needs-human | failed)
     # point to the question itself if the worker linked it, else to the target
     question=$(grep -oE 'https://github.com/[^ )]+#issuecomment-[0-9]+' <<< "$text" | head -n 1)
-    slack_post "$(printf 'Worker needs a human: %s %s\n%s\nReply in this thread or on GitHub.' \
+    slack_post "$(printf 'Worker needs a human: %s %s\n%s\nReply in this thread or on GitHub (replies here are copied to the GitHub issue).' \
       "$REPOSITORY" "$status" "${question:-$URL}")"
     # the question remembers its Slack thread, so a reply there can be copied onto the issue
     if [ -n "$question" ] && [ -n "${SLACK_TS:-}" ]; then
