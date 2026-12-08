@@ -89,10 +89,12 @@ night_date() {
 # active, and the entry names no weekdays or the weekday of the night. Started means a run by
 # a schedule or by hand (workflow_dispatch) since 22:00, so a run somebody started is not
 # repeated. Fails if GitHub gives no answer: nothing is known then.
+# NIGHTLY_SINCE=<UTC time> runs the list once by day, for example before a release: the
+# entries count as started from that time on instead of from 22:00.
 nightly_pending() {
   local night since weekday repo file days state ran
   night=$(night_date)
-  since=$(date -u -d "TZ=\"Europe/Vienna\" $night 22:00" +%FT%TZ)
+  since=${NIGHTLY_SINCE:-$(date -u -d "TZ=\"Europe/Vienna\" $night 22:00" +%FT%TZ)}
   weekday=$(date -d "$night" +%u)
   while read -r repo file days; do
     [ -n "$repo" ] && [ "${repo:0:1}" != "#" ] || continue

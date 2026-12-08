@@ -8,12 +8,13 @@
 # a schedule or by hand (workflow_dispatch), so a late schedule of GitHub or a run started by
 # a person is not repeated. A disabled workflow is left out.
 #
-# DRY_RUN=1 only prints what it would start.
+# DRY_RUN=1 only prints what it would start. NIGHTLY_SINCE=<UTC time> runs the list by day,
+# for example before a release, called by hand every few minutes (see OPERATIONS.md, B2).
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 
 max=${MAX_BUILDS:-2}
-since=$(date -u -d "TZ=\"Europe/Vienna\" $(night_date) 22:00" +%FT%TZ)
+since=${NIGHTLY_SINCE:-$(date -u -d "TZ=\"Europe/Vienna\" $(night_date) 22:00" +%FT%TZ)}
 
 # without an answer from GitHub nothing is started: an empty answer is not a free slot
 running=$(running_builds) || { summary "GitHub gave no answer; nothing started this time."; exit 0; }

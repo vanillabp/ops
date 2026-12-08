@@ -226,6 +226,11 @@ worker or a local agent while a build of `nightly.txt` is still to be started, s
 which is free between two calls of the scheduler is kept for it. `IGNORE_NIGHT=1` lifts
 that for one urgent call.
 
+Before a release the whole list can run once by day: call `bin/run-nightly.sh` every few
+minutes with `NIGHTLY_SINCE` set to the UTC time the run began, until it says that all
+builds are started. It keeps the order and the two slots as at night and starts nothing
+twice.
+
 Builds of pull requests and pushes during the day are not serialized by the scheduler.
 The person or agent who does the feature work coordinates them.
 
