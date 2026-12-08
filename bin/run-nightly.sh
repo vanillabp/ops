@@ -20,9 +20,12 @@ else
   night=$(TZ=Europe/Vienna date -d yesterday +%F)
 fi
 since=$(date -u -d "TZ=\"Europe/Vienna\" $night 22:00" +%FT%TZ)
-today=$(TZ=Europe/Vienna date +%u)
+# the weekday of the night, not of the hour: a Monday entry still starts at 1:00 on Tuesday
+today=$(date -d "$night" +%u)
 
-weight=$(running_builds | awk '{ s += $2 } END { print s + 0 }')
+# without an answer from GitHub nothing is started: an empty answer is not a free slot
+running=$(running_builds) || { summary "GitHub gave no answer; nothing started this time."; exit 0; }
+weight=$(awk '{ s += $2 } END { print s + 0 }' <<< "$running")
 started=0 waiting=0
 while read -r repo file days; do
   [ -n "$repo" ] && [ "${repo:0:1}" != "#" ] || continue
