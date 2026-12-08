@@ -10,6 +10,7 @@ vanillabp/camunda7-adapter
 vanillabp/adapter-platform-integration
 vanillabp/spi-for-java
 vanillabp/development-workspace
+vanillabp/business-cockpit-spi-for-java
 vanillabp/business-cockpit
 vanillabp/skills
 vanillabp/business-cockpit-camunda8-adapter
