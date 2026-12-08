@@ -66,6 +66,49 @@ busy() {
   return 1
 }
 
+# in_night_window: true from 22:00 to 6:59 Vienna time, while the nightly builds of nightly.txt
+# have the build slots first (task B2)
+in_night_window() {
+  local hour
+  hour=$(TZ=Europe/Vienna date +%-H)
+  [ "$hour" -ge 22 ] || [ "$hour" -lt 7 ]
+}
+
+# night_date: the date of the night which is running or ended last, as YYYY-MM-DD. A night
+# begins at 22:00 Vienna time: today's if it is afternoon or evening, else yesterday's.
+night_date() {
+  if [ "$(TZ=Europe/Vienna date +%-H)" -ge 12 ]; then
+    TZ=Europe/Vienna date +%F
+  else
+    TZ=Europe/Vienna date -d yesterday +%F
+  fi
+}
+
+# nightly_pending: prints "<repo> <workflow file>" for each entry of nightly.txt which is due
+# this night and was not started yet, in the order of the file. Due means: the workflow is
+# active, and the entry names no weekdays or the weekday of the night. Started means a run by
+# a schedule or by hand (workflow_dispatch) since 22:00, so a run somebody started is not
+# repeated. Fails if GitHub gives no answer: nothing is known then.
+# NIGHTLY_SINCE=<UTC time> runs the list once by day, for example before a release: the
+# entries count as started from that time on instead of from 22:00.
+nightly_pending() {
+  local night since weekday repo file days state ran
+  night=$(night_date)
+  since=${NIGHTLY_SINCE:-$(date -u -d "TZ=\"Europe/Vienna\" $night 22:00" +%FT%TZ)}
+  weekday=$(date -d "$night" +%u)
+  while read -r repo file days; do
+    [ -n "$repo" ] && [ "${repo:0:1}" != "#" ] || continue
+    [ -z "$days" ] || grep -q "$weekday" <<< "$days" || continue
+    state=$(gh_as "$repo" api "repos/$repo/actions/workflows/$file" --jq .state 2>/dev/null) || return 1
+    [ "$state" = active ] || continue
+    ran=$(gh_as "$repo" api "repos/$repo/actions/workflows/$file/runs?created=>=$since&per_page=20" \
+      --jq '[.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch")] | length' 2>/dev/null)
+    [[ "$ran" =~ ^[0-9]+$ ]] || return 1
+    [ "$ran" -eq 0 ] && echo "$repo $file"
+  done < "$ops_root/nightly.txt"
+  return 0
+}
+
 # open_overview: prints the number of the open daily overview issue, or nothing
 open_overview() {
   gh_as vanillabp/ops issue list -R vanillabp/ops -l daily-overview -s open --json number --jq '.[0].number // empty'

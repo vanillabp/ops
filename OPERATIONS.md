@@ -212,13 +212,24 @@ Maven Central's block longer.
 Nightly builds, freshness checks and syncs run at night, so the day stays free for
 feature work. GitHub starts `schedule` triggers late at busy times, sometimes into the
 morning, so they are started by one scheduler in this repository instead:
-`bin/run-nightly.sh`, called by the ticker every 15 minutes from 22:00 to 6:00 Vienna time
+`bin/run-nightly.sh`, called by the ticker every 15 minutes from 22:00 to 7:00 Vienna time
 (workflow "Nightly builds"). It starts the workflows of `nightly.txt` in their order, as
 many as there are free slots: at most two builds at a time across all repositories, a
 blueprints run counts as two, and a build which waits for a slot is not overtaken. A
 workflow counts as done for the night once it was started since 22:00, by a schedule or by
 hand; a disabled workflow is left out. A line of `nightly.txt` may name the weekdays it
-runs on (`load-run.yaml` on Mondays).
+runs on (`load-run.yaml` on Mondays); the weekday is the one of the night, also after
+midnight.
+
+At night these builds come first. From 22:00 to 6:59 `bin/wait-idle.sh` gives no slot to a
+worker or a local agent while a build of `nightly.txt` is still to be started, so a slot
+which is free between two calls of the scheduler is kept for it. `IGNORE_NIGHT=1` lifts
+that for one urgent call.
+
+Before a release the whole list can run once by day: call `bin/run-nightly.sh` every few
+minutes with `NIGHTLY_SINCE` set to the UTC time the run began, until it says that all
+builds are started. It keeps the order and the two slots as at night and starts nothing
+twice.
 
 Builds of pull requests and pushes during the day are not serialized by the scheduler.
 The person or agent who does the feature work coordinates them.

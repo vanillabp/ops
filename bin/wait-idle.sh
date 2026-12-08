@@ -9,6 +9,9 @@
 # and only the oldest waiter still alive may take a slot. Taking a slot leaves a turn file
 # under a lock, and a turn file younger than three minutes counts as a running build. By then
 # the build is listed. The queue keeps a script that waits for long from losing every round.
+#
+# From 22:00 to 6:59 Vienna time a waiter takes no slot while a build of nightly.txt is still
+# to be started by the scheduler (run-nightly.sh). IGNORE_NIGHT=1 lifts that for one call.
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 
@@ -61,8 +64,32 @@ shared_running_builds() {
   ) 8> "$turn_file.running.lock"
 }
 
+# shared_nightly_pending: nightly_pending, asked at most every five minutes for all waiters
+# together. Fails if GitHub gave no answer.
+shared_nightly_pending() {
+  local cache="$turn_file.nightly"
+  (
+    flock 8
+    if [ -z "$(find "$cache" -newermt '-300 seconds' 2>/dev/null)" ]; then
+      nightly_pending > "$cache.new" || { rm -f "$cache.new"; exit 1; }
+      mv "$cache.new" "$cache"
+    fi
+    cat "$cache"
+  ) 8> "$turn_file.nightly.lock"
+}
+
 blocking=""
 for _ in $(seq 180); do
+  # At night the builds of nightly.txt come first (task B2): a waiter takes no slot while one
+  # of them is still to be started. The scheduler starts them every 15 minutes, and a slot
+  # which is free between two of its calls is kept for it.
+  if [ -z "${IGNORE_NIGHT:-}" ] && in_night_window; then
+    if ! pending=$(shared_nightly_pending) || [ -n "$pending" ]; then
+      echo "Waiting, the nightly builds come first at night: ${pending%%$'\n'*} ($(date -u +%H:%M) UTC)"
+      sleep $((240 + RANDOM % 60))
+      continue
+    fi
+  fi
   if ! running=$(shared_running_builds); then
     # Usually the API limit: it comes back within the hour, and asking again sooner costs more
     echo "GitHub gave no answer, perhaps the API limit; asking again later ($(date -u +%H:%M) UTC)"
