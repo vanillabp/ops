@@ -42,6 +42,13 @@ wait_for() {
   esac
 }
 
+# A job log with colours holds terminal escape sequences, and a newer gh refuses to print
+# those unless it is told to. An older gh does not know the flag.
+log_flags=()
+if gh api --help | grep -q -- --allow-escape-sequences; then
+  log_flags=(--allow-escape-sequences)
+fi
+
 for repo in $(repos); do
   runs=$(gh_as "$repo" api "repos/$repo/actions/runs?status=failure&created=%3E%3D$since&per_page=50" \
     --jq '.workflow_runs[] | select(.run_attempt == 1) | "\(.id) \(.workflow_id) \(.updated_at) \(.head_branch | @base64) \(.html_url)"' 2>/dev/null) || continue
@@ -58,7 +65,11 @@ for repo in $(repos); do
         --jq '.jobs[] | select(.conclusion == "failure") | .id' 2>/dev/null); do
       text+=$(gh_as "$repo" api "repos/$repo/check-runs/$job/annotations" --jq '.[].message' 2>/dev/null)
       text+=$'\n'
-      text+=$(gh_as "$repo" api "repos/$repo/actions/jobs/$job/logs" 2>/dev/null | tail -n 300)
+      if log=$(gh_as "$repo" api "${log_flags[@]}" "repos/$repo/actions/jobs/$job/logs"); then
+        text+=$(tail -n 300 <<< "$log")
+      else
+        echo "Could not read the log of job $job of $url, only its annotations count." >&2
+      fi
       text+=$'\n'
     done
     kind=$(classify "$text")
