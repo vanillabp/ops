@@ -54,7 +54,7 @@ for repo in $(repos); do
     [ "$newest" = "$id" ] || continue
 
     text=""
-    for job in $(gh_as "$repo" api "repos/$repo/actions/runs/$id/jobs?filter=latest&per_page=100" \
+    for job in $(gh_as "$repo" api --paginate "repos/$repo/actions/runs/$id/jobs?filter=latest&per_page=100" \
         --jq '.jobs[] | select(.conclusion == "failure") | .id' 2>/dev/null); do
       text+=$(gh_as "$repo" api "repos/$repo/check-runs/$job/annotations" --jq '.[].message' 2>/dev/null)
       text+=$'\n'
