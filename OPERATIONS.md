@@ -234,6 +234,18 @@ twice.
 Builds of pull requests and pushes during the day are not serialized by the scheduler.
 The person or agent who does the feature work coordinates them.
 
+To see who is building and who waits, run `bin/build-queue.py` on the machine where the
+local agents work. It keeps a Markdown page up to date, by default `BUILD-QUEUE.md` next to
+this checkout, with the running builds and the waiting list of `bin/wait-idle.sh`. The
+agents have to report nothing for it. An agent which finds it not running starts it:
+
+```bash
+setsid nohup bin/build-queue.py > /tmp/vanillabp-build-queue.log 2>&1 < /dev/null &
+```
+
+It is safe to run this again, because a second instance ends at once. It does not survive a
+restart of the machine.
+
 ### B3. Real failures (Claude)
 
 A run which is still red after one rerun, or red for a reason B1 does not know:
