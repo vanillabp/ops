@@ -1,5 +1,8 @@
 #!/bin/bash
 # Waits until fewer than two builds run in the repositories of repos.txt, at most six hours.
+#
+#   bin/wait-idle.sh ["what the build is for"]
+#
 # A worker calls it right before every push and merge. Two builds at a time keep the waits
 # short without asking too much of Maven Central (HTTP 429). A blueprints run counts as two,
 # so it runs alone. MAX_BUILDS changes the limit.
@@ -9,6 +12,10 @@
 # and only the oldest waiter still alive may take a slot. Taking a slot leaves a turn file
 # under a lock, and a turn file younger than three minutes counts as a running build. By then
 # the build is listed. The queue keeps a script that waits for long from losing every round.
+#
+# The sentence on the command line is what bin/build-queue.py shows next to a waiter, for
+# example "Merge business-cockpit#513, the new rules of the chain check". Without one, the
+# subject of the newest commit which the current branch has and origin/main does not.
 #
 # From 22:00 to 6:59 Vienna time a waiter takes no slot while a build of nightly.txt is still
 # to be started by the scheduler (run-nightly.sh). IGNORE_NIGHT=1 lifts that for one call.
@@ -21,7 +28,11 @@ queue_dir="$turn_file.queue"
 turns_dir="$turn_file.turns"
 mkdir -p "$queue_dir" "$turns_dir"
 my_place="$queue_dir/$(date +%s%N)-$$"
-touch "$my_place"
+purpose=${1:-}
+if [ -z "$purpose" ]; then
+  purpose=$(git log -1 --no-merges --format=%s origin/main..HEAD 2>/dev/null)
+fi
+printf '%s\n' "$purpose" > "$my_place"
 trap 'rm -f "$my_place"' EXIT
 
 first_in_line() {

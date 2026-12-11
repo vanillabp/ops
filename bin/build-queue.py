@@ -25,7 +25,7 @@ from zoneinfo import ZoneInfo
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPOS = os.path.join(ROOT, "repos.txt")
-QUEUE = "/tmp/vanillabp-ci-turn.queue"
+QUEUE = os.environ.get("WAIT_IDLE_TURN_FILE", "/tmp/vanillabp-ci-turn") + ".queue"
 ZONE = ZoneInfo("Europe/Vienna")
 QUEUE_SECONDS = 20
 GITHUB_SECONDS = 120
@@ -101,7 +101,8 @@ def waiters():
         env = read(f"/proc/{pid}/environ")
         session = re.search(r"CLAUDE_CODE_SESSION_ID=([\w-]+)", env)
         who = names.get(session.group(1), session.group(1)[:8]) if session else "?"
-        result.append((who, what_waits(pid), int(since) / 1e9))
+        purpose = read(os.path.join(QUEUE, place)).strip()
+        result.append((who, what_waits(pid), purpose or "-", int(since) / 1e9))
     return result
 
 
@@ -129,13 +130,15 @@ def render(waiting, runs, silent, asked):
     used = sum(2 if repo.endswith("/blueprints") else 1 for repo in repos)
     lines += [f"## Running ({min(used, SLOTS)} of {SLOTS} slots taken)", ""]
     if runs:
-        lines += ["| Repository | Workflow | Branch | Status | Since |",
-                  "|---|---|---|---|---|"]
+        lines += ["| Repository | Purpose | Workflow | Branch | Status | Since |",
+                  "|---|---|---|---|---|---|"]
         for repo, run in sorted(runs, key=lambda r: r[1]["run_started_at"]):
             started = datetime.strptime(run["run_started_at"], "%Y-%m-%dT%H:%M:%SZ")
             started = started.replace(tzinfo=timezone.utc).timestamp()
             status = "running" if run["status"] == "in_progress" else "queued on GitHub"
-            lines.append(f"| {cell(repo.split('/')[1])} | [{cell(run['name'])}]({run['html_url']}) "
+            # the title of the pull request, or the subject of the commit which was pushed
+            lines.append(f"| {cell(repo.split('/')[1])} | {cell(run.get('display_title') or '-')} "
+                         f"| [{cell(run['name'])}]({run['html_url']}) "
                          f"| {cell(run['head_branch'])} | {status} | {clock(started)} ({minutes(started)}) |")
     else:
         lines.append("Nothing.")
@@ -143,9 +146,10 @@ def render(waiting, runs, silent, asked):
         lines += ["", "No answer from GitHub for: " + ", ".join(silent)]
     lines += ["", "## Waiting for a slot", ""]
     if waiting:
-        lines += ["| No. | Agent | Waits with | Since |", "|---|---|---|---|"]
-        for number, (who, what, since) in enumerate(waiting, 1):
-            lines.append(f"| {number} | {cell(who)} | {cell(what)} | {clock(since)} ({minutes(since)}) |")
+        lines += ["| No. | Agent | Purpose | Waits with | Since |", "|---|---|---|---|---|"]
+        for number, (who, what, purpose, since) in enumerate(waiting, 1):
+            lines.append(f"| {number} | {cell(who)} | {cell(purpose)} | {cell(what)} "
+                         f"| {clock(since)} ({minutes(since)}) |")
     else:
         lines.append("Nobody.")
     lines += ["", "Only those who wait with `wait-idle.sh` show up in the waiting list. "

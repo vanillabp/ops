@@ -237,7 +237,10 @@ The person or agent who does the feature work coordinates them.
 To see who is building and who waits, run `bin/build-queue.py` on the machine where the
 local agents work. It keeps a Markdown page up to date, by default `BUILD-QUEUE.md` next to
 this checkout, with the running builds and the waiting list of `bin/wait-idle.sh`. The
-agents have to report nothing for it. An agent which finds it not running starts it:
+agents have to report nothing for it. A waiting entry says what the build is for: the
+sentence given to `bin/wait-idle.sh "..."`, or else the subject of the newest own commit of
+the branch it was called from. Give the sentence for a merge, which has no branch to read it
+from. An agent which finds the page not running starts it:
 
 ```bash
 setsid nohup bin/build-queue.py > /tmp/vanillabp-build-queue.log 2>&1 < /dev/null &
