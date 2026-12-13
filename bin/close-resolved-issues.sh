@@ -18,9 +18,7 @@ for repo in $(repos); do
     --jq '.[] | select(.author.login == "app/github-actions")
           | select([.labels[].name] | (index("client-configuration") or index("ops-hold")) | not) | .number' 2>/dev/null)
   for number in $numbers; do
-    text=$(gh_as "$repo" issue view "$number" -R "$repo" --json body,comments \
-      --jq 'if (.comments | length) > 0 then .comments[-1].body else .body end' 2>/dev/null)
-    run=$(grep -oE "https://github.com/$repo/actions/runs/[0-9]+" <<< "$text" | head -n 1)
+    run=$(reported_run "$repo" "$number")
     [ -n "$run" ] || continue
     workflow=$(gh_as "$repo" api "repos/$repo/actions/runs/${run##*/}" --jq .workflow_id 2>/dev/null) || continue
     default=$(gh_as "$repo" api "repos/$repo" --jq .default_branch 2>/dev/null) || continue

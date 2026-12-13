@@ -318,7 +318,7 @@ is busy, so workers run one at a time.
 | Kind          | Target                                                                                                                           |
 |---------------|----------------------------------------------------------------------------------------------------------------------------------|
 | `check-issue` | An open issue a check opened (author github-actions, or label `client-configuration`), with no open pull request which closes it |
-| `red-run`     | The newest run of a workflow on the default branch is red, and was rerun already or failed more than two hours ago (B3)          |
+| `red-run`     | The newest run of a workflow on the default branch is red, and was rerun already or failed more than two hours ago (B3). Not if an open issue of a check reports on a run of that workflow: its `check-issue` worker has it |
 
 | `minor-update` | A Renovate pull request Renovate does not merge by itself, whose build has finished, not labelled `stop-list`, not in a fork. Once per head commit, so a rebase after a fix brings it back (R3). |
 | `answer`       | A maintainer answered a worker's question on an issue or pull request, or commented on or reviewed a pull request of a worker. Comes before the others.                                          |
