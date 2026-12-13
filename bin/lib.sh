@@ -150,6 +150,33 @@ remember_slack_thread() {
     && summary "Remembered the Slack thread on $1#$2."
 }
 
+# reported_run <owner/repo> <issue number>: prints the link of the run an issue of a check reports on.
+# The newest comment names it, or the body if there is no comment, because an issue which stays
+# open gets a comment for every run which is red again.
+reported_run() {
+  local text
+  text=$(gh_as "$1" issue view "$2" -R "$1" --json body,comments \
+    --jq 'if (.comments | length) > 0 then .comments[-1].body else .body end' 2>/dev/null)
+  grep -oE "https://github.com/$1/actions/runs/[0-9]+" <<< "$text" | head -n 1
+}
+
+# reported_workflows <owner/repo>: prints the ids of the workflows which an open issue of a check
+# reports on, as a JSON array. The issue is the report of such a run, so a worker for the red run
+# itself would do the work twice. Issues which wait for an answer (client-configuration) do not
+# name a run and are left out.
+reported_workflows() {
+  local number run id ids=""
+  for number in $(gh_as "$1" issue list -R "$1" --state open --limit 100 --json number,author,labels \
+      --jq '.[] | select(.author.login == "app/github-actions")
+            | select([.labels[].name] | index("client-configuration") | not) | .number' 2>/dev/null); do
+    run=$(reported_run "$1" "$number")
+    [ -n "$run" ] || continue
+    id=$(gh_as "$1" api "repos/$1/actions/runs/${run##*/}" --jq .workflow_id 2>/dev/null) || continue
+    ids+="$id,"
+  done
+  echo "[${ids%,}]"
+}
+
 # active_workflows <owner/repo>: prints the ids of the repository's active workflows as a JSON
 # array. Runs of a deleted or disabled workflow say nothing about the state of a branch.
 active_workflows() {

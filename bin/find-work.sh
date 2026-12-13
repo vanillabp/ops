@@ -10,7 +10,9 @@
 #   check-issue  an open issue which a check opened (author github-actions, or the label
 #                client-configuration), with no open pull request which closes it
 #   red-run      the newest run of a workflow on the default branch is red, and it was rerun
-#                already or failed more than two hours ago, so task B1 had its chance
+#                already or failed more than two hours ago, so task B1 had its chance; not if
+#                an open issue of a check reports on a run of that workflow, because the
+#                check-issue worker has that one
 #
 # A target is not given to a worker twice within seven days. The label ops-hold keeps an issue
 # away from the workers, for example while the maintainer decides.
@@ -107,8 +109,9 @@ for repo in $(repos); do
   [ "$repo" = vanillabp/ops ] && continue
   default=$(gh_as "$repo" api "repos/$repo" --jq .default_branch 2>/dev/null) || continue
   active=$(active_workflows "$repo")
+  reported=$(reported_workflows "$repo")
   runs=$(gh_as "$repo" api "repos/$repo/actions/runs?branch=$default&status=completed&per_page=100" \
-    --jq "[.workflow_runs[] | select(.workflow_id | IN($active[]))] | group_by(.workflow_id)[] | max_by(.created_at)
+    --jq "[.workflow_runs[] | select(.workflow_id | IN($active[])) | select(.workflow_id | IN($reported[]) | not)] | group_by(.workflow_id)[] | max_by(.created_at)
           | select(.conclusion == \"failure\" or .conclusion == \"timed_out\")
           | select(.run_attempt > 1 or .updated_at < \"$limit\")
           | \"\(.workflow_id) \(.html_url)\"" 2>/dev/null)
