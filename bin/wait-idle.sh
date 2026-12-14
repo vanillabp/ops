@@ -21,6 +21,13 @@
 # A waiter which takes a slot adds a line to <turn file>.log: the time, the Claude session and the
 # sentence below. bin/build-queue.py reads it to name the agent of a running build.
 #
+# The page BUILD-QUEUE.md next to the checkout of this repository is written by
+# bin/build-queue.py. It has stopped without a word before, so every round of a waiter looks at
+# the age of the page: if it is older than five minutes, the waiter starts the script again,
+# detached. Only a checkout which has the page next to it does that. The script allows one
+# instance per machine, a second one ends at once, and what it prints goes to
+# /tmp/vanillabp-build-queue.log.
+#
 # The sentence on the command line is what bin/build-queue.py shows next to a waiter, for
 # example "Merge business-cockpit#513, the new rules of the chain check". Without one, the
 # subject of the newest commit which the current branch has and origin/main does not.
@@ -106,11 +113,24 @@ shared_nightly_pending() {
   ) 8> "$turn_file.nightly.lock"
 }
 
+# keep_the_queue_page_alive: starts bin/build-queue.py again if the page has not been written for
+# five minutes. The script writes it every 20 seconds, so an older page means it is not running.
+keep_the_queue_page_alive() {
+  local root page
+  root=$(cd "$(dirname "$0")/.." && pwd)
+  page="$(dirname "$root")/BUILD-QUEUE.md"
+  [ -f "$page" ] || return 0
+  [ -n "$(find "$page" -mmin +5 2>/dev/null)" ] || return 0
+  [ -x "$root/bin/build-queue.py" ] || return 0
+  (setsid nohup "$root/bin/build-queue.py" >> /tmp/vanillabp-build-queue.log 2>&1 < /dev/null &)
+}
+
 blocking=""
 said=""
 said_at=0
 deadline=$(( $(date +%s) + 21600 ))
 while [ "$(date +%s)" -lt "$deadline" ]; do
+  keep_the_queue_page_alive
   # At night the builds of nightly.txt come first (task B2): a waiter takes no slot while one
   # of them is still to be started. The scheduler starts them every 15 minutes, and a slot
   # which is free between two of its calls is kept for it.
