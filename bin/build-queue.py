@@ -66,6 +66,29 @@ def cell(text):
     return str(text).replace("|", "\\|").replace("\n", " ")
 
 
+def known_repositories():
+    """owner/name by name, from repos.txt"""
+    found = {}
+    for line in read(REPOS).split("\n"):
+        line = line.strip()
+        if line and not line.startswith("#"):
+            found[line.split("/")[1]] = line
+    return found
+
+
+def linked(text):
+    """The text of a table cell, with each pull request or issue 'repository#number' as a link."""
+    repositories = known_repositories()
+
+    def link(match):
+        name = match.group(1).split("/")[-1]
+        if name not in repositories:
+            return match.group(0)
+        return f"[{match.group(0)}](https://github.com/{repositories[name]}/pull/{match.group(2)})"
+
+    return re.sub(r"(?<![\w/.-])((?:[\w.-]+/)?[\w.-]+)#(\d+)\b", link, cell(text))
+
+
 def session_names():
     names = {}
     for path in glob.glob(os.path.expanduser("~/.claude/sessions/*.json")):
@@ -185,7 +208,7 @@ def render(waiting, runs, silent, asked, taken=()):
     if waiting:
         lines += ["| No. | Agent | Purpose | Waits with | Since |", "|---|---|---|---|---|"]
         for number, (who, what, purpose, since) in enumerate(waiting, 1):
-            lines.append(f"| {number} | {cell(who)} | {cell(purpose)} | {cell(what)} "
+            lines.append(f"| {number} | {cell(who)} | {linked(purpose)} | {linked(what)} "
                          f"| {clock(since)} ({minutes(since)}) |")
     else:
         lines.append("Nobody.")
