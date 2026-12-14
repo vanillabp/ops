@@ -76,17 +76,21 @@ def known_repositories():
     return found
 
 
-def linked(text):
-    """The text of a table cell, with each pull request or issue 'repository#number' as a link."""
+def linked(text, own=None):
+    """The text of a table cell, with each pull request or issue 'repository#number' as a link.
+
+    A number without a repository, as in 'Merge pull request #360', belongs to the repository
+    'own' if one is given (owner/name)."""
     repositories = known_repositories()
 
     def link(match):
         name = match.group(1).split("/")[-1]
-        if name not in repositories:
+        full = repositories.get(name) if name else own
+        if not full:
             return match.group(0)
-        return f"[{match.group(0)}](https://github.com/{repositories[name]}/pull/{match.group(2)})"
+        return f"[{match.group(0)}](https://github.com/{full}/pull/{match.group(2)})"
 
-    return re.sub(r"(?<![\w/.-])((?:[\w.-]+/)?[\w.-]+)#(\d+)\b", link, cell(text))
+    return re.sub(r"(?<![\w/.-])((?:[\w.-]+/)?[\w.-]*)#(\d+)\b", link, cell(text))
 
 
 def session_names():
@@ -197,7 +201,7 @@ def render(waiting, runs, silent, asked, taken=()):
             status = "running" if run["status"] == "in_progress" else "queued on GitHub"
             # the title of the pull request, or the subject of the commit which was pushed
             lines.append(f"| {cell(repo.split('/')[1])} | {cell(agent_of(repo, run, taken))} "
-                         f"| {cell(run.get('display_title') or '-')} "
+                         f"| {linked(run.get('display_title') or '-', repo)} "
                          f"| [{cell(run['name'])}]({run['html_url']}) "
                          f"| {cell(run['head_branch'])} | {status} | {clock(started)} ({minutes(started)}) |")
     else:
