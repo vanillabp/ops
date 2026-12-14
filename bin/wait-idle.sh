@@ -18,6 +18,9 @@
 # A waiter looks at the shared list every 30 to 45 seconds. That costs no call to GitHub: the
 # list is asked for at most every 90 seconds, whatever the number of waiters.
 #
+# A waiter which takes a slot adds a line to <turn file>.log: the time, the Claude session and the
+# sentence below. bin/build-queue.py reads it to name the agent of a running build.
+#
 # The sentence on the command line is what bin/build-queue.py shows next to a waiter, for
 # example "Merge business-cockpit#513, the new rules of the chain check". Without one, the
 # subject of the newest commit which the current branch has and origin/main does not.
@@ -126,6 +129,10 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   fi
   weight=$(awk '{ s += $2 } END { print s + 0 }' <<< "$running")
   if [ "$weight" -lt "$max" ] && take_turn "$weight"; then
+    # Who took the slot and what for, so that bin/build-queue.py can name the agent next to
+    # the build which follows. One line: time in nanoseconds, session, purpose.
+    printf '%s\t%s\t%s\n' "$(date +%s%N)" "${CLAUDE_CODE_SESSION_ID:-}" "${purpose//[$'\t\n']/ }" \
+      >> "$turn_file.log" 2>/dev/null || true
     exit 0
   fi
   blocking=$(awk '{ print $1 }' <<< "$running" | paste -sd, -)
