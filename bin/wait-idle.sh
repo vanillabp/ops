@@ -10,8 +10,13 @@
 # Several waiters see a free slot in the same moment, and a build needs a minute before GitHub
 # lists it. So the waiters line up: each one enters a queue file named after its start time,
 # and only the oldest waiter still alive may take a slot. Taking a slot leaves a turn file
-# under a lock, and a turn file younger than three minutes counts as a running build. By then
-# the build is listed. The queue keeps a script that waits for long from losing every round.
+# under a lock, and a turn file counts as a running build until the list of running builds was
+# asked for again at least 75 seconds after the turn was taken, because by then the build is
+# listed and would count twice. A turn file never counts for longer than three minutes. The
+# queue keeps a script that waits for long from losing every round.
+#
+# A waiter looks at the shared list every 30 to 45 seconds. That costs no call to GitHub: the
+# list is asked for at most every 90 seconds, whatever the number of waiters.
 #
 # The sentence on the command line is what bin/build-queue.py shows next to a waiter, for
 # example "Merge business-cockpit#513, the new rules of the chain check". Without one, the
@@ -54,7 +59,16 @@ take_turn() {
     flock 9
     first_in_line || exit 1
     find "$turns_dir" -type f -mmin +3 -delete
-    recent=$(find "$turns_dir" -type f | wc -l)
+    # The list was asked for at this second (0 if never). A turn taken at least 75 seconds
+    # before that is in the list already, so it does not count a second time.
+    asked=$(stat -c %Y "$turn_file.running" 2>/dev/null || echo 0)
+    recent=0
+    for turn in "$turns_dir"/*; do
+      [ -f "$turn" ] || continue
+      taken=$(basename "$turn")
+      taken=${taken%%-*}
+      [ $((asked - taken / 1000000000)) -ge 75 ] || recent=$((recent + 1))
+    done
     [ $(($1 + recent)) -lt "$max" ] || exit 1
     touch "$turns_dir/$(date +%s%N)-$$"
   ) 9> "$turn_file.lock"
@@ -90,7 +104,10 @@ shared_nightly_pending() {
 }
 
 blocking=""
-for _ in $(seq 180); do
+said=""
+said_at=0
+deadline=$(( $(date +%s) + 21600 ))
+while [ "$(date +%s)" -lt "$deadline" ]; do
   # At night the builds of nightly.txt come first (task B2): a waiter takes no slot while one
   # of them is still to be started. The scheduler starts them every 15 minutes, and a slot
   # which is free between two of its calls is kept for it.
@@ -112,8 +129,14 @@ for _ in $(seq 180); do
     exit 0
   fi
   blocking=$(awk '{ print $1 }' <<< "$running" | paste -sd, -)
-  echo "Waiting, ${blocking:-a waiter ahead in line} builds ($(date -u +%H:%M) UTC)"
-  sleep $((100 + RANDOM % 40))
+  # Said when it changes, and otherwise every five minutes, so a long wait does not fill a log
+  now=$(date +%s)
+  if [ "$blocking" != "$said" ] || [ $((now - said_at)) -ge 300 ]; then
+    echo "Waiting, ${blocking:-a waiter ahead in line} builds ($(date -u +%H:%M) UTC)"
+    said=$blocking
+    said_at=$now
+  fi
+  sleep $((30 + RANDOM % 16))
 done
 echo "Still busy after six hours: $blocking" >&2
 exit 1
