@@ -80,8 +80,19 @@ slack=$(mktemp)
 
 gh_as vanillabp/ops label create weekly-report -R vanillabp/ops --color D4C5F9 \
   --description "The weekly report of the VanillaBP repositories" 2>/dev/null || true
+# The reports still open before this one, closed below once this one exists
+previous=$(gh_as vanillabp/ops issue list -R vanillabp/ops -l weekly-report -s open --json number --jq '.[].number')
+
 url=$(gh_as vanillabp/ops issue create -R vanillabp/ops --title "$title" --label weekly-report --body-file "$body")
 summary "Opened $url"
+
+# Like the daily overview: the new report closes the one before, with a link to it. A question
+# of the old report is not lost: the new one is made from the same stop list and asks it again
+# while it is open.
+for number in $previous; do
+  gh_as vanillabp/ops issue close "$number" -R vanillabp/ops --comment "Followed by $url" \
+    && summary "Closed #$number"
+done
 
 # The usage always goes to Slack, the questions with it
 if [ -n "$usage" ]; then
