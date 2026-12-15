@@ -2,7 +2,8 @@
 # Task B2 of OPERATIONS.md: starts the periodic builds of nightly.txt at night, in its order,
 # so they do not run into the day. The ticker calls it every 15 minutes from 22:00 to 7:00
 # Vienna time. Each call starts as many of the next builds as there are free slots: at most
-# two builds run at a time across all repositories, and a blueprints run counts as two.
+# two builds run at a time across all repositories, and a blueprints run and a
+# Camunda 8 run count as two (weight_of in lib.sh).
 #
 # A build counts as done for the night once a run of its workflow was started since 22:00 by
 # a schedule or by hand (workflow_dispatch), so a late schedule of GitHub or a run started by
@@ -23,8 +24,7 @@ weight=$(awk '{ s += $2 } END { print s + 0 }' <<< "$running")
 started=0 waiting=0
 while read -r repo file; do
   [ -n "$repo" ] || continue
-  need=1
-  [ "$repo" = vanillabp-blueprints/blueprints ] && need=2
+  need=$(weight_of "$repo")
   if [ $((weight + need)) -gt "$max" ]; then
     waiting=$((waiting + 1))
     # keep the order: a later build does not overtake one which waits for a slot

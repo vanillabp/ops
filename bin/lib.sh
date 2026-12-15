@@ -24,30 +24,41 @@ gh_as() {
   GH_TOKEN="$(token_for "$repo")" gh "$@"
 }
 
-# runs_of <repo>: prints the number of queued or running runs of the repository. Fails if GitHub
-# gives no number: an exhausted API limit answers 403 with a JSON body, and a body that is not a
-# number must never read as "nothing runs".
+# runs_of <repo>: prints the number of runs of the repository which have not ended. Fails if
+# GitHub gives no number: an exhausted API limit answers 403 with a JSON body, and a body that is
+# not a number must never read as "nothing runs".
+# A run which waits counts too: 'requested', 'waiting' and 'pending' come before 'queued', for
+# example while a run waits for another one of its concurrency group. It starts without anybody
+# asking for a slot again.
 runs_of() {
   local count
   count=$(gh_as "$1" api "repos/$1/actions/runs?per_page=20" \
-    --jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress")] | length' 2>/dev/null) \
+    --jq '[.workflow_runs[] | select(.status | IN("requested", "waiting", "pending", "queued", "in_progress"))] | length' 2>/dev/null) \
     && [[ "$count" =~ ^[0-9]+$ ]] && echo "$count"
 }
 
-# running_builds: prints "<repo> <weight>" for each repository with a queued or running run, and
-# fails if GitHub did not answer for one of them. A blueprints run weighs 2: its matrix downloads
-# the most from Maven Central and fills the shared CI cache, so it runs alone (see wait-idle.sh).
-# The runs of this repository are left out, because the caller is one of them.
+# weight_of <repo>: how many of the build slots a run of the repository takes. A blueprints run
+# weighs 2: its matrix downloads the most from Maven Central and fills the shared CI cache. A run
+# of a Camunda 8 repository weighs 2 as well: it builds three release lines side by side. With
+# two slots, a run which weighs 2 runs alone: nothing starts beside it, and it starts only when
+# nothing runs.
+weight_of() {
+  case "$1" in
+    vanillabp-blueprints/blueprints | vanillabp/camunda8-adapter | vanillabp/business-cockpit-camunda8-adapter) echo 2 ;;
+    *) echo 1 ;;
+  esac
+}
+
+# running_builds: prints "<repo> <weight>" for each repository with a run which has not ended,
+# and fails if GitHub did not answer for one of them. The weight comes from weight_of. The runs
+# of this repository are left out, because the caller is one of them.
 running_builds() {
   local repo count
   for repo in $(repos); do
     [ "$repo" = vanillabp/ops ] && continue
     count=$(runs_of "$repo") || return 1
     if [ "$count" -gt 0 ]; then
-      case "$repo" in
-        vanillabp-blueprints/blueprints) echo "$repo 2" ;;
-        *) echo "$repo 1" ;;
-      esac
+      echo "$repo $(weight_of "$repo")"
     fi
   done
 }
