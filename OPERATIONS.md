@@ -422,6 +422,9 @@ lists:
 3. The week in numbers: runs rerun after an infrastructure failure, and more as the later
    stages add their work.
 
+The new report closes the report of the week before with the comment "Followed by" and a
+link, as the daily overview does.
+
 It always goes to Slack with the usage line, and with the questions of part 2 and a
 warning if the usage is 80 % or more or could not be read. A report with questions
 remembers its Slack thread as a hidden line in the issue body, so a reply in that thread
