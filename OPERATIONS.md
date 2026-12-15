@@ -215,7 +215,8 @@ morning, so they are started by one scheduler in this repository instead:
 `bin/run-nightly.sh`, called by the ticker every 15 minutes from 22:00 to 7:00 Vienna time
 (workflow "Nightly builds"). It starts the workflows of `nightly.txt` in their order, as
 many as there are free slots: at most two builds at a time across all repositories, a
-blueprints run counts as two, and a build which waits for a slot is not overtaken. A
+blueprints run and a run of a Camunda 8 repository count as two, and a build which waits
+for a slot is not overtaken. A
 workflow counts as done for the night once it was started since 22:00, by a schedule or by
 hand; a disabled workflow is left out. A line of `nightly.txt` may name the weekdays it
 runs on (`load-run.yaml` on Mondays); the weekday is the one of the night, also after

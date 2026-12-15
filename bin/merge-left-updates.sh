@@ -5,7 +5,7 @@
 # and with every check green. A pull request without checks is not green.
 #
 # One merge per call, because each merge starts a main build, and only while a build slot is
-# free (at most two builds at a time, a blueprints run counts as two). Merge commits only.
+# free (at most two builds at a time, a blueprints run and a Camunda 8 run count as two). Merge commits only.
 #
 # DRY_RUN=1 only prints what it would merge.
 set -uo pipefail
@@ -27,8 +27,7 @@ for repo in $(repos); do
           | \"\(.number) \(.headRefOid) \(.url)\"" 2>/dev/null)
   while read -r number sha url; do
     [ -n "$number" ] || continue
-    need=1
-    [ "$repo" = vanillabp-blueprints/blueprints ] && need=2
+    need=$(weight_of "$repo")
     weight=$(running_builds | awk '{ s += $2 } END { print s + 0 }')
     if [ $((weight + need)) -gt "$max" ]; then
       summary "Would merge $url, but no build slot is free; next time."

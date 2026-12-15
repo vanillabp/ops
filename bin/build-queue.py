@@ -36,6 +36,11 @@ ZONE = ZoneInfo("Europe/Vienna")
 QUEUE_SECONDS = 20
 GITHUB_SECONDS = 120
 SLOTS = 2
+# Runs of these repositories take two slots, see weight_of in lib.sh
+HEAVY = {"vanillabp-blueprints/blueprints", "vanillabp/camunda8-adapter",
+         "vanillabp/business-cockpit-camunda8-adapter"}
+# Every status of a run which has not ended, as runs_of in lib.sh counts them
+NOT_ENDED = ("requested", "waiting", "pending", "queued", "in_progress")
 
 
 def read(path):
@@ -170,7 +175,7 @@ def agent_of(repo, run, taken):
 
 
 def running_builds():
-    """Returns the queued and running runs, and the repositories GitHub gave no answer for."""
+    """Returns the runs which have not ended, and the repositories GitHub gave no answer for."""
     runs, silent = [], []
     for repo in read(REPOS).split("\n"):
         repo = repo.strip()
@@ -181,7 +186,7 @@ def running_builds():
             silent.append(repo)
             continue
         for run in json.loads(answer)["workflow_runs"]:
-            if run["status"] in ("queued", "in_progress"):
+            if run["status"] in NOT_ENDED:
                 runs.append((repo, run))
     return runs, silent
 
@@ -190,15 +195,15 @@ def render(waiting, runs, silent, asked, taken=()):
     lines = ["# Build queue", "",
              f"As of {clock(time.time())}, GitHub last asked at {clock(asked)}.", ""]
     repos = {repo for repo, _ in runs}
-    used = sum(2 if repo.endswith("/blueprints") else 1 for repo in repos)
+    used = sum(2 if repo in HEAVY else 1 for repo in repos)
     lines += [f"## Running ({min(used, SLOTS)} of {SLOTS} slots taken)", ""]
     if runs:
         lines += ["| Repository | Agent | Purpose | Workflow | Branch | Status | Since |",
                   "|---|---|---|---|---|---|---|"]
-        for repo, run in sorted(runs, key=lambda r: r[1]["run_started_at"]):
-            started = datetime.strptime(run["run_started_at"], "%Y-%m-%dT%H:%M:%SZ")
+        for repo, run in sorted(runs, key=lambda r: r[1].get("run_started_at") or r[1]["created_at"]):
+            started = datetime.strptime(run.get("run_started_at") or run["created_at"], "%Y-%m-%dT%H:%M:%SZ")
             started = started.replace(tzinfo=timezone.utc).timestamp()
-            status = "running" if run["status"] == "in_progress" else "queued on GitHub"
+            status = "running" if run["status"] == "in_progress" else f"{run['status']} on GitHub"
             # the title of the pull request, or the subject of the commit which was pushed
             lines.append(f"| {cell(repo.split('/')[1])} | {cell(agent_of(repo, run, taken))} "
                          f"| {linked(run.get('display_title') or '-', repo)} "
@@ -217,7 +222,7 @@ def render(waiting, runs, silent, asked, taken=()):
     else:
         lines.append("Nobody.")
     lines += ["", "Only those who wait with `wait-idle.sh` show up in the waiting list. "
-              "A blueprints build takes both slots.", ""]
+              "A build of blueprints, camunda8-adapter or business-cockpit-camunda8-adapter takes both slots.", ""]
     return "\n".join(lines)
 
 

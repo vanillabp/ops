@@ -4,8 +4,12 @@
 #   bin/wait-idle.sh ["what the build is for"]
 #
 # A worker calls it right before every push and merge. Two builds at a time keep the waits
-# short without asking too much of Maven Central (HTTP 429). A blueprints run counts as two,
-# so it runs alone. MAX_BUILDS changes the limit.
+# short without asking too much of Maven Central (HTTP 429). A blueprints run and a run of a
+# Camunda 8 repository count as two (weight_of in lib.sh), so they run alone: nothing starts
+# beside them, and a waiter for one of them gets its slot only when nothing runs. A waiter
+# knows its repository from the sentence below, which names it, for example
+# "merge business-cockpit-camunda8-adapter#205". BUILD_REPO=<owner/repo> names it outright.
+# MAX_BUILDS changes the limit.
 #
 # Several waiters see a free slot in the same moment, and a build needs a minute before GitHub
 # lists it. So the waiters line up: each one enters a queue file named after its start time,
@@ -48,6 +52,20 @@ if [ -z "$purpose" ]; then
   purpose=$(git log -1 --no-merges --format=%s origin/main..HEAD 2>/dev/null)
 fi
 printf '%s\n' "$purpose" > "$my_place"
+
+# need: how many slots the build of this waiter takes, from the repository it is for. The
+# sentence names it as a whole word, so "camunda8-adapter" is not found in
+# "business-cockpit-camunda8-adapter". A sentence which names no repository needs one slot.
+need=1
+for repo in ${BUILD_REPO:-$(repos)}; do
+  name=${repo#*/}
+  if [ -n "${BUILD_REPO:-}" ] || [[ "$purpose" =~ (^|[^A-Za-z0-9_-])"$name"([^A-Za-z0-9_-]|$) ]]; then
+    w=$(weight_of "$repo")
+    [ "$w" -gt "$need" ] && need=$w
+  fi
+done
+# MAX_BUILDS=1 lets every build run alone, a heavy one included
+[ "$need" -gt "$max" ] && need=$max
 trap 'rm -f "$my_place"' EXIT
 
 first_in_line() {
@@ -63,7 +81,8 @@ first_in_line() {
   return 1
 }
 
-# take_turn <weight of the running builds>: takes a slot if one is free and this waiter is first
+# take_turn <weight of the running builds>: takes the slots this waiter needs if they are free
+# and this waiter is first
 take_turn() {
   (
     flock 9
@@ -72,15 +91,18 @@ take_turn() {
     # The list was asked for at this second (0 if never). A turn taken at least 75 seconds
     # before that is in the list already, so it does not count a second time.
     asked=$(stat -c %Y "$turn_file.running" 2>/dev/null || echo 0)
+    # A turn file is named <nanoseconds>-<pid>-<slots taken>.
     recent=0
     for turn in "$turns_dir"/*; do
       [ -f "$turn" ] || continue
-      taken=$(basename "$turn")
-      taken=${taken%%-*}
-      [ $((asked - taken / 1000000000)) -ge 75 ] || recent=$((recent + 1))
+      name=$(basename "$turn")
+      taken=${name%%-*}
+      slots=${name##*-}
+      [[ "$slots" =~ ^[0-9]$ ]] && [ "$name" != "$taken-$slots" ] || slots=1
+      [ $((asked - taken / 1000000000)) -ge 75 ] || recent=$((recent + slots))
     done
-    [ $(($1 + recent)) -lt "$max" ] || exit 1
-    touch "$turns_dir/$(date +%s%N)-$$"
+    [ $(($1 + recent + need)) -le "$max" ] || exit 1
+    touch "$turns_dir/$(date +%s%N)-$$-$need"
   ) 9> "$turn_file.lock"
 }
 
@@ -148,7 +170,7 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
     continue
   fi
   weight=$(awk '{ s += $2 } END { print s + 0 }' <<< "$running")
-  if [ "$weight" -lt "$max" ] && take_turn "$weight"; then
+  if [ $((weight + need)) -le "$max" ] && take_turn "$weight"; then
     # Who took the slot and what for, so that bin/build-queue.py can name the agent next to
     # the build which follows. One line: time in nanoseconds, session, purpose.
     printf '%s\t%s\t%s\n' "$(date +%s%N)" "${CLAUDE_CODE_SESSION_ID:-}" "${purpose//[$'\t\n']/ }" \
