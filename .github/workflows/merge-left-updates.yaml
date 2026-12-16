@@ -1,4 +1,5 @@
 # Task R2 of OPERATIONS.md: merges a green update which Renovate should have merged by itself but left.
+# Task B4: merges a fork sync in which the checks of the fork's CONTRIBUTING.md find nothing.
 name: Merge updates Renovate left
 
 # Started by the ticker (bin/ticker.sh) on its timetable, or by hand.
@@ -42,3 +43,10 @@ jobs:
           GH_TOKEN_BLUEPRINTS: ${{ steps.blueprints.outputs.token }}
           GH_TOKEN_PHACTUM: ${{ steps.phactum.outputs.token }}
         run: bin/merge-left-updates.sh
+      # Each step merges at most one pull request, and only while a build slot is free.
+      - name: Merge at most one fork sync
+        env:
+          GH_TOKEN_VANILLABP: ${{ steps.vanillabp.outputs.token }}
+          GH_TOKEN_BLUEPRINTS: ${{ steps.blueprints.outputs.token }}
+          GH_TOKEN_PHACTUM: ${{ steps.phactum.outputs.token }}
+        run: bin/merge-sync-prs.sh
