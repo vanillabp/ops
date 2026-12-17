@@ -75,9 +75,13 @@ rm "$out/projects.raw.json"
 # lies still for three days it shows up, because then it was probably forgotten.
 quiet_since=$(date -u -d '-3 days' +%FT%TZ)
 for repo in $(repos); do
+  # who may write is asked per author (can_write in lib.sh), not read from author_association
   in_development=$(gh_as "$repo" api "repos/$repo/pulls?state=open&per_page=100" \
-    --jq "[.[] | select(.user.type == \"User\" and (.author_association | IN(\"OWNER\", \"MEMBER\", \"COLLABORATOR\"))
-                 and .updated_at > \"$quiet_since\") | .number]" 2>/dev/null || echo '[]')
+      --jq ".[] | select(.user.type == \"User\" and .updated_at > \"$quiet_since\")
+                | \"\(.number) \(.user.login)\"" 2>/dev/null \
+    | while read -r number login; do
+        can_write "$repo" "$login" && echo "$number"
+      done | jq -s -c . 2>/dev/null)
   gh_as "$repo" pr list -R "$repo" --state open --limit 100 --search "-author:app/renovate" \
     --json number,title,url,author,isDraft,createdAt,updatedAt,reviewDecision,mergeStateStatus,labels \
     --jq ".[] | select(.number as \$n | ${in_development:-[]} | index(\$n) | not)

@@ -24,6 +24,17 @@ gh_as() {
   GH_TOKEN="$(token_for "$repo")" gh "$@"
 }
 
+# can_write <repo> <login>: does the account have write access to the repository, by whatever
+# way: an owner, a member of a team, an organization role or a direct invitation? Asks GitHub for
+# the permission itself. The author association of a comment is no use for this: the token of
+# the app sees a private member of the organization as CONTRIBUTOR, never as MEMBER.
+# 'maintain' is reported as 'write'.
+can_write() {
+  local permission
+  permission=$(gh_as "$1" api "repos/$1/collaborators/$2/permission" --jq .permission 2>/dev/null)
+  [ "$permission" = admin ] || [ "$permission" = write ]
+}
+
 # runs_of <repo>: prints the number of runs of the repository which have not ended. Fails if
 # GitHub gives no number: an exhausted API limit answers 403 with a JSON body, and a body that is
 # not a number must never read as "nothing runs".
