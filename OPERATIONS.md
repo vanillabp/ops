@@ -499,7 +499,7 @@ on Vienna time:
 | every hour at :15                                    | Weekly report                 |
 | 3:00                                                 | Keep the schedules alive      |
 | 8:00                                                 | Token reminder                |
-| 5:30, or as soon as possible until 12:00, once a day | Daily overview                |
+| 8:00, or as soon as possible until 12:00, once a day | Daily overview                |
 
 A ticker runs for five hours and 45 minutes, just below the six hours a job may run, and
 then starts the next ticker, which waits in the queue and takes over. Its own schedule,
