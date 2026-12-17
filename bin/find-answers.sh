@@ -2,19 +2,21 @@
 # worker's question on an issue, or after a worker's last word on its own pull request, and
 # copies replies in a Slack thread of a question onto the issue first.
 #
-# Only comments and reviews of people with write access count (author association OWNER,
-# MEMBER or COLLABORATOR), plus replies copied from the VanillaBP Slack channel. A comment of
-# anybody else is never taken as an instruction.
+# Only comments and reviews of people with write access to the repository count (see can_write
+# in lib.sh), plus replies copied from the VanillaBP Slack channel. A comment of anybody else is
+# never taken as an instruction.
 
 marker='<!-- ops-worker -->'
 bot='vanillabp-ops[bot]'
 
-# trusted <author_association> <login> <body>: is this an answer a worker may act on?
+# trusted <repo> <login> <body>: is this an answer a worker may act on?
 trusted() {
-  case "$1" in
-    OWNER | MEMBER | COLLABORATOR) [ "$2" != "$bot" ] && return 0 ;;
-  esac
-  [ "$2" = "$bot" ] && grep -q '<!-- slack-reply: ' <<< "$3"
+  if [ "$2" = "$bot" ]; then
+    grep -q '<!-- slack-reply: ' <<< "$3"
+    return
+  fi
+  # other apps and bots never answer; their logins end in [bot]
+  [[ "$2" != *"[bot]" ]] && can_write "$1" "$2"
 }
 
 # to_english <text>: the text in plain English, or unchanged if it is English already or Claude
@@ -65,10 +67,10 @@ thread_items() {
   issue=$(gh_as "$1" api "repos/$1/issues/$2" 2>/dev/null \
     | jq -c --arg bot "$bot" --arg marker "$marker" \
         'if .user.login == $bot and ((.body // "") | contains("<!-- slack-ts: ")) then
-           [{id: 0, login: .user.login, assoc: "NONE", body: ($marker + "\n" + .body), at: .created_at, url: .html_url}]
+           [{id: 0, login: .user.login, body: ($marker + "\n" + .body), at: .created_at, url: .html_url}]
          else [] end' 2>/dev/null)
   comments=$(gh_as "$1" api "repos/$1/issues/$2/comments?per_page=100" \
-    --jq '[.[] | {id, login: .user.login, assoc: .author_association, body, at: .created_at, url: .html_url}]' 2>/dev/null) || return 1
+    --jq '[.[] | {id, login: .user.login, body, at: .created_at, url: .html_url}]' 2>/dev/null) || return 1
   jq -c -s 'add' <(echo "${issue:-[]}") <(echo "$comments")
 }
 
@@ -84,9 +86,9 @@ newest_answer() {
   if [ "$is_pr" = true ]; then
     items=$(jq -s 'add' <(echo "$comments") \
       <(gh_as "$repo" api "repos/$repo/pulls/$number/reviews?per_page=100" \
-          --jq '[.[] | select(.state != "PENDING") | {id, login: .user.login, assoc: .author_association, body: (.body // ""), at: .submitted_at, url: .html_url}]' 2>/dev/null || echo '[]') \
+          --jq '[.[] | select(.state != "PENDING") | {id, login: .user.login, body: (.body // ""), at: .submitted_at, url: .html_url}]' 2>/dev/null || echo '[]') \
       <(gh_as "$repo" api "repos/$repo/pulls/$number/comments?per_page=100" \
-          --jq '[.[] | {id, login: .user.login, assoc: .author_association, body, at: .created_at, url: .html_url}]' 2>/dev/null || echo '[]'))
+          --jq '[.[] | {id, login: .user.login, body, at: .created_at, url: .html_url}]' 2>/dev/null || echo '[]'))
   fi
   # the worker's last word: on a pull request any comment of the bot which is no copied Slack
   # reply, on an issue its last question
@@ -100,7 +102,7 @@ newest_answer() {
   [ -n "$since" ] || return
   jq -c --arg since "$since" '[.[] | select(.at > $since)] | sort_by(.at) | .[]' <<< "$items" \
     | while read -r item; do
-        if trusted "$(jq -r .assoc <<< "$item")" "$(jq -r .login <<< "$item")" "$(jq -r .body <<< "$item")"; then
+        if trusted "$repo" "$(jq -r .login <<< "$item")" "$(jq -r .body <<< "$item")"; then
           jq -r '"\(.id) \(.url) \(.at)"' <<< "$item"
         fi
       done | tail -n 1

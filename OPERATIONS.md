@@ -358,9 +358,12 @@ thread onto the issue as "Answer from <@user> ...", once, translated into Englis
 Haiku (the original follows, folded, if it was not English). The comment does not name
 Slack, because readers of the issue cannot see the channel. Then a maintainer's comment
 after the question, on GitHub or copied from Slack, starts an `answer` worker for it,
-once per comment. Only comments and reviews of people with write access (author
-association OWNER, MEMBER or COLLABORATOR) and replies copied from the VanillaBP Slack
-channel count as answers; a worker takes no instructions from anybody else.
+once per comment. Only comments and reviews of people with write access to the
+repository and replies copied from the VanillaBP Slack channel count as answers; a worker
+takes no instructions from anybody else. Write access is asked from GitHub per person
+(`can_write` in `bin/lib.sh`), so it does not matter whether it comes from a team, an
+organization role or an invitation. The author association of a comment cannot tell: the
+app sees a private member of the organization as CONTRIBUTOR.
 
 ### Sessions
 
