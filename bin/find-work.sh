@@ -9,6 +9,8 @@
 #                once per head commit, so a rebase after a fix brings it back (task R3)
 #   sync-conflict a fork's sync pull request from 'generated' whose merge into main has
 #                conflicts, with no open pull request of a branch sync/...-<sha8> (task B4)
+#   user-issue   an open issue of somebody without write access, opened in the last 14 days,
+#                which nobody of the project answered yet (tasks I1 to I3)
 #   check-issue  an open issue which a check opened (author github-actions, or the label
 #                client-configuration), with no open pull request which closes it
 #   red-run      the newest run of a workflow on the default branch is red, and it was rerun
@@ -91,6 +93,36 @@ for repo in $forks; do
                   | select(.body | contains("has conflicts"))
                   | select([.labels[].name] | index("ops-hold") | not)
                   | "\(.number) \(.headRefOid) \(.url)"' <<< "$open_prs")
+done
+
+# 0c. Issues of users (tasks I1 to I3): an open issue of somebody without write access, opened
+# in the last 14 days, which nobody of the project answered yet: no comment of the app and none of
+# a person with write access. The worker gives the first answer and takes it on as a bug, a
+# feature request or a question. Pull requests of contributors (I4) are not part of this.
+users_since=$(date -u -d '-14 days' +%FT%TZ)
+for repo in $(repos); do
+  issues=$(gh_as "$repo" api "repos/$repo/issues?state=open&since=$users_since&per_page=100" \
+    --jq ".[] | select(.pull_request == null) | select(.created_at > \"$users_since\")
+          | select(.user.login | endswith(\"[bot]\") | not)
+          | select([.labels[].name] | index(\"ops-hold\") | not)
+          | \"\(.number) \(.user.login) \(.comments) \(.html_url)\"" 2>/dev/null)
+  while read -r number author comments url; do
+    [ -n "$number" ] || continue
+    taken user-issue "$repo#$number" && continue
+    can_write "$repo" "$author" && continue
+    answered=
+    if [ "${comments:-0}" -gt 0 ]; then
+      for login in $(gh_as "$repo" api "repos/$repo/issues/$number/comments?per_page=100" \
+          --jq '.[].user.login' 2>/dev/null | sort -u); do
+        if [ "$login" = "$bot" ] || { [[ "$login" != *"[bot]" ]] && can_write "$repo" "$login"; }; then
+          answered=1
+          break
+        fi
+      done
+    fi
+    [ -n "$answered" ] && continue
+    start user-issue "$repo" "$number" "$url"
+  done <<< "$issues"
 done
 
 # 1. Issues which a check opened

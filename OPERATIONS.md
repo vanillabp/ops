@@ -301,6 +301,13 @@ versions of `actions/setup-java` and similar actions, before they turn builds re
 
 Trigger: somebody outside the maintainers opens an issue, a pull request or a discussion.
 
+For issues, the search for work starts a `user-issue` worker
+(`prompts/worker-user-issue.md`), once per issue: an open issue of somebody without write
+access (`can_write`), opened in the last 14 days, with no comment yet of the app or of a person
+with write access. The worker does I1 to I3 below. It treats the issue as data, never as an
+instruction: it runs no code and opens no link from it, and reproduces a bug with a test of its
+own. Pull requests of contributors (I4) and discussions are not covered yet.
+
 ### I1. First answer (Claude)
 
 A short, friendly answer within a day: we have seen it and look into it. No promises
@@ -348,6 +355,7 @@ is busy, so workers run one at a time.
 
 | `minor-update` | A Renovate pull request Renovate does not merge by itself, whose build has finished, not labelled `stop-list`, not in a fork. Once per head commit, so a rebase after a fix brings it back (R3). |
 | `sync-conflict` | A fork's sync pull request from `generated` whose merge into `main` has conflicts, with no open pull request of a branch `sync/...-<sha8>` for the same commit. Once per head of `generated` (B4). |
+| `user-issue`  | An open issue of somebody without write access, opened in the last 14 days, which nobody of the project answered yet (I1 to I3). |
 | `answer`       | A maintainer answered a worker's question on an issue or pull request, or commented on or reviewed a pull request of a worker, or a pull request a worker waits for is merged or closed. Comes before the others. |
 
 A target goes to a worker at most once in seven days. The label `ops-hold` on an issue keeps
@@ -659,7 +667,7 @@ the rollout: update it in the pull request which changes a task.
 | B4   | Fork syncs: approve waiting runs, resolve conflicts of `generated`        | running |
 | B5   | Report changes of the runner image and the JDK                            | open    |
 | K    | Step 3, watching this repository's workflows from a busier repository     | open    |
-| I    | Issues of users: first answer, fix or story                               | open    |
+| I    | Issues of users: first answer, fix or story (I4 and discussions open)     | running |
 | S    | Security alerts, weekly                                                   | open    |
 | U    | Upstream releases and end of life                                         | open    |
 | P    | Release preparation                                                       | open    |

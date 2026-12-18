@@ -39,7 +39,8 @@ request, issue, item and run. Leave a section out if it has nothing to say, exce
    - Pull requests which are not drafts and wait for a review: those of people, and those of
      the ops workers (author `app/vanillabp-ops`), which always need a maintainer to review and
      merge them. Name the author.
-   - Issues of people (`fromCheck` false) opened in the last 24 hours (`createdAt`).
+   - Issues of people (`fromCheck` false) opened in the last 24 hours (`createdAt`). Say
+     for each whether a `user-issue` worker answered it (a comment in `previous-overview.json`).
    - Issues of checks whose `foundIn` names a minor or major update (the second number or
      the first changes). Answering them is part of checking that update (task R3), so one
      which is still open after its update was merged means the check was skipped.
