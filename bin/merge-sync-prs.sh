@@ -224,8 +224,9 @@ fi
 for entry in "${FORKS[@]}"; do
   repo=${entry%%|*}
   candidates=$(gh_as "$repo" pr list -R "$repo" --state open --limit 20 --author app/vanillabp-ops \
-    --json number,url,body,isDraft,headRefName,headRefOid,mergeStateStatus,statusCheckRollup \
+    --json number,url,body,isDraft,headRefName,headRefOid,mergeStateStatus,statusCheckRollup,labels \
     --jq '.[] | select(.isDraft | not) | select(.headRefName | startswith("sync/"))
+          | select([.labels[].name] | index("from-user-issue") | not)
           | select(.body | contains("had no conflicts") and contains("**success**"))
           | select(.mergeStateStatus == "CLEAN")
           | select((.statusCheckRollup | length) > 0)

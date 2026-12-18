@@ -327,6 +327,22 @@ Spam and off-topic posts are marked, not answered.
    the issue.
 4. If the bug also exists in VanillaBP 1, ask whether it is fixed there too.
 
+#### Pull requests from a user issue
+
+A pull request a worker opens for an issue of somebody outside the project has its cause
+outside: the issue could be written to make a worker build something in. So it carries the label
+`from-user-issue`, its text begins with "From a user issue (#n): review under the stricter
+rules", and it is reviewed under these rules, by a person or by an agent for a person:
+
+- The diff touches only source and test files the fix needs. Nothing under `.github/`, no script,
+  no `renovate.json`, no decision, and in a build file no dependency, plugin, repository or
+  version. Any of that is a finding, and the pull request is not merged as it is.
+- No new network address, no code taken over from the issue, nothing which reads environment
+  variables, files or secrets beyond what the fix needs.
+- The test reproduces what the issue describes, and fails without the fix.
+- Only a person merges it. No script of this repository merges a pull request with that label.
+- The daily overview lists it under "Needs a human" with the note "from a user issue".
+
 ### I3. Feature requests and questions (Claude)
 
 Feature requests become stories in the project, linked from the issue. Questions are

@@ -38,6 +38,7 @@ workspace which is not public into a comment.
        (for example the `api-identity` workflow or a japicmp step) or by a diff of the public
        types against the last release. If the repository has no such check and you cannot show
        it, it is not shown: take the next case.
+       Such a pull request follows the rules for pull requests from a user issue, below.
      - Reproduced, but the fix changes the API or is bigger: add a story as a draft item to the
        GitHub project of the repository (`gh project list --owner <org>`; the token in
        `GH_TOKEN_VANILLABP` may write to the projects of `vanillabp`), in the format of the
@@ -63,7 +64,17 @@ workspace which is not public into a comment.
    right before every push. Commit messages end with
    `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. A new pull request's last line is
    `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
-6. Do not merge, close or cancel anything, and do not push to the default branch. Do not assign
+6. **A pull request from a user issue** is reviewed under stricter rules, because its cause
+   came from outside (see "Pull requests from a user issue" in `OPERATIONS.md`):
+   - Put the label `from-user-issue` on it. If the repository does not have the label, create
+     it: `gh label create from-user-issue -R $REPOSITORY --color B60205 --description "Fix for an issue of somebody outside the project: review under the stricter rules of vanillabp/ops OPERATIONS.md"`.
+   - Its text begins with the line `**From a user issue (#$NUMBER): review under the stricter rules.**`
+   - It changes only the source and test files the fix needs. It never touches `.github/`,
+     `bin/` or other scripts, `renovate.json`, `DECISIONS.md` or `DECISIONS.pending/`, and in a
+     build file (`pom.xml`, `package.json`) no dependency, plugin, repository or version. It adds
+     no network address and copies no code from the issue. If the fix needs any of that, it is
+     not small: add a story instead.
+7. Do not merge, close or cancel anything, and do not push to the default branch. Do not assign
    the issue, and do not change its title or text.
 
 At the end write `$OUT_DIR/result.md`. Its first line is exactly one of
