@@ -1,4 +1,4 @@
-# Tasks B3 and B4 and the issues of checks, see "Workers" in OPERATIONS.md. Started by find-work.yaml
+# Tasks B3, B4 and I1 to I3 and the issues of checks, see "Workers" in OPERATIONS.md. Started by find-work.yaml
 # for one target at a time; a person can start it by hand too. Claude (Opus) works in a
 # checkout of vanillabp/development-workspace with the target repository inside it.
 name: Worker
@@ -8,10 +8,10 @@ on:
   workflow_dispatch:
     inputs:
       kind:
-        description: check-issue, red-run, answer, minor-update or sync-conflict
+        description: check-issue, red-run, answer, minor-update, sync-conflict or user-issue
         required: true
         type: choice
-        options: [check-issue, red-run, answer, minor-update, sync-conflict]
+        options: [check-issue, red-run, answer, minor-update, sync-conflict, user-issue]
       repository:
         description: owner/name of the repository
         required: true

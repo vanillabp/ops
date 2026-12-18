@@ -20,6 +20,7 @@ for repo in $(repos); do
     --jq ".[] | select(.isDraft | not) | select(.createdAt < \"$day_ago\")
           | select(.body | test(\"Automerge\\\\*\\\\*: Enabled\"))
           | select([.labels[].name] | index(\"stop-list\") | not)
+          | select([.labels[].name] | index(\"from-user-issue\") | not)
           | select(.mergeStateStatus == \"CLEAN\")
           | select((.statusCheckRollup | length) > 0)
           | select(all(.statusCheckRollup[]; (.conclusion // .state) as \$c
