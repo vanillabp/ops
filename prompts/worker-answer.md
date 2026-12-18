@@ -11,7 +11,11 @@ and the code leave open.
 
 A maintainer answered in `$REPOSITORY` #$NUMBER: $ANSWER_URL. Either an earlier worker asked
 a question there (its comment starts with `<!-- ops-worker -->`), or #$NUMBER is a pull
-request of a worker and the maintainer commented on it or reviewed it. The repository is
+request of a worker and the maintainer commented on it or reviewed it. Or $ANSWER_URL is an
+earlier worker's comment with the hidden line `<!-- ops-worker-waits-for: ... -->`, and the
+pull request it names is merged or closed now: then nobody answered, but the work it waited
+for can go on. Do what that comment announced, following the answers given before it in the
+thread. If the pull request was closed without a merge, ask how to go on. The repository is
 checked out in `$REPO_DIR` on its default branch, with a token which may push branches and
 open pull requests. `gh` is logged in with that token.
 
