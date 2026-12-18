@@ -44,6 +44,10 @@ request, issue, item and run. Leave a section out if it has nothing to say, exce
      the first changes). Answering them is part of checking that update (task R3), so one
      which is still open after its update was merged means the check was skipped.
    - Runs waiting for approval.
+   - A fork's sync pull request from `generated` whose merge has conflicts, only when no
+     pull request of a branch `sync/...` with the same Camunda 7 commit is open and the
+     `sync-conflict` worker asked a question or found nothing to do. While the worker has not
+     run yet or its pull request is open, the sync pull request belongs under "Waiting".
    - Workflows of vanillabp/ops whose state is not `active`.
 3. **Done by the workers since yesterday.** From the comments in
    `previous-overview.json`. One line each.
