@@ -7,6 +7,8 @@
 #   minor-update a Renovate pull request Renovate does not merge by itself (a minor or major),
 #                whose build has finished, not held back by the stop list, not in a fork;
 #                once per head commit, so a rebase after a fix brings it back (task R3)
+#   sync-conflict a fork's sync pull request from 'generated' whose merge into main has
+#                conflicts, with no open pull request of a branch sync/...-<sha8> (task B4)
 #   check-issue  an open issue which a check opened (author github-actions, or the label
 #                client-configuration), with no open pull request which closes it
 #   red-run      the newest run of a workflow on the default branch is red, and it was rerun
@@ -67,6 +69,30 @@ mark_blocked
 . "$(dirname "$0")/find-answers.sh"
 find_answers
 
+# 0b. Fork syncs with conflicts (task B4). The sync workflow of a fork opens its pull request
+# from 'generated' itself when the merge into main has conflicts. A worker solves them on a
+# branch sync/...-<sha8> from main, as CONTRIBUTING.md of the fork says, and opens a pull
+# request a person merges. Once per head of 'generated', and not while such a branch has an
+# open pull request already.
+forks=" vanillabp/operaton-adapter vanillabp/cibseven-adapter vanillabp/business-cockpit-operaton-adapter vanillabp/business-cockpit-cibseven-adapter "
+for repo in $forks; do
+  open_prs=$(gh_as "$repo" pr list -R "$repo" --state open --limit 50 \
+    --json number,url,headRefName,headRefOid,body,labels 2>/dev/null) || continue
+  while read -r number sha url; do
+    [ -n "$number" ] || continue
+    sha8=$(gh_as "$repo" api "repos/$repo/commits/$sha" --jq '.commit.message' 2>/dev/null \
+      | sed -nE '1s/^generated from (BC )?C7 ([0-9a-f]{8}).*/\2/p')
+    [ -n "$sha8" ] || continue
+    jq -e --arg s "$sha8" 'any(.[]; (.headRefName | startswith("sync/")) and (.headRefName | endswith($s)))' \
+      <<< "$open_prs" >/dev/null && continue
+    taken sync-conflict "$repo#$number@$sha" && continue
+    start sync-conflict "$repo" "$number@$sha" "$url"
+  done < <(jq -r '.[] | select(.headRefName == "generated")
+                  | select(.body | contains("has conflicts"))
+                  | select([.labels[].name] | index("ops-hold") | not)
+                  | "\(.number) \(.headRefOid) \(.url)"' <<< "$open_prs")
+done
+
 # 1. Issues which a check opened
 for repo in $(repos); do
   [ "$repo" = vanillabp/ops ] && continue
@@ -84,7 +110,6 @@ for repo in $(repos); do
 done
 
 # 2. Minor and major updates of Renovate (task R3). Forks take their updates by the sync.
-forks=" vanillabp/operaton-adapter vanillabp/cibseven-adapter vanillabp/business-cockpit-operaton-adapter vanillabp/business-cockpit-cibseven-adapter "
 for repo in $(repos); do
   [ "$repo" = vanillabp/ops ] && continue
   [[ "$forks" == *" $repo "* ]] && continue

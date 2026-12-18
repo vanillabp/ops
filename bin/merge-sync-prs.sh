@@ -25,6 +25,9 @@
 # One merge per call and only while a build slot is free, as in merge-left-updates.sh, because
 # the merge starts a main build. Merge commits only: 'generated' has to stay an ancestor of main.
 #
+# Before that, a run of a sync pull request which waits for approval is approved
+# (approve_waiting_runs).
+#
 # DRY_RUN=1 only prints what it would do and writes no comment.
 # CHECK=<owner/repo>#<number> checks one pull request in any state, prints the verdict and
 # changes nothing.
@@ -55,7 +58,34 @@ FORKS=(
 # fork_field <repo> <n>: field n (1-based) of the entry of the fork, the search being the rest
 fork_field() {
   local entry
-  for entry in "${FORKS[@]}"; do
+  # approve_waiting_runs <repo>: a run of a sync pull request which waits for a maintainer's
+# approval (action_required) is approved. Since the sync workflows open their pull requests with
+# the token of the app, this should not happen any more. It still does when a fork falls back to
+# the workflow token, whose pull requests come from github-actions[bot], which GitHub counts as a
+# first-time contributor. Only runs on a branch of the sync and of one of the two bots.
+approve_waiting_runs() {
+  local repo=$1 id branch
+  gh_as "$repo" api "repos/$repo/actions/runs?status=action_required&event=pull_request&per_page=50" \
+    --jq '.workflow_runs[]
+          | select(.head_branch == "generated" or (.head_branch | startswith("sync/")))
+          | select(.actor.login == "vanillabp-ops[bot]" or .actor.login == "github-actions[bot]")
+          | "\(.id) \(.head_branch)"' 2>/dev/null \
+    | while read -r id branch; do
+        if [ -n "${DRY_RUN:-}" ]; then
+          echo "Would approve run $id of $repo ($branch)."
+        elif gh_as "$repo" api -X POST "repos/$repo/actions/runs/$id/approve" >/dev/null 2>&1; then
+          summary "Approved the waiting run $id of the sync branch $branch of $repo."
+        else
+          echo "::warning title=Run not approved::$repo run $id ($branch) waits for approval and the app could not approve it."
+        fi
+      done
+}
+
+for entry in "${FORKS[@]}"; do
+  approve_waiting_runs "${entry%%|*}"
+done
+
+for entry in "${FORKS[@]}"; do
     [ "${entry%%|*}" = "$1" ] || continue
     if [ "$2" = 5 ]; then
       cut -d'|' -f5- <<< "$entry"

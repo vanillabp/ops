@@ -260,9 +260,24 @@ A run which is still red after one rerun, or red for a reason B1 does not know:
 
 ### B4. Fork syncs (Script, Claude for conflicts)
 
-- A sync pull request waiting with `action_required` gets its run approved.
-- An open `generated` pull request with conflicts blocks the nightly sync. Claude resolves
-  the conflicts on a new sync branch.
+- A sync pull request waiting with `action_required` gets its run approved by
+  `bin/merge-sync-prs.sh`, before it looks for syncs to merge. Only runs of the sync branches
+  (`generated`, `sync/...`) started by the app or by github-actions count. Since the sync
+  workflows open their pull requests with the app's token, a run should not wait any more.
+- When the merge of a new `generated` commit into `main` has conflicts, the sync workflow
+  opens its pull request from `generated` itself, and that pull request cannot be merged. It
+  also blocks the next nights' syncs, which find it open. The search for work starts a
+  `sync-conflict` worker for it, once per head of `generated` and not while a pull request of a
+  branch `sync/...-<sha8>` for the same Camunda 7 commit is open
+  (`prompts/worker-sync-conflict.md`). The worker branches from `main`, merges `generated`,
+  solves the conflicts as `CONTRIBUTING.md` of the fork says (keep what `main` does
+  differently, take the rest from the Camunda 7 side), builds what the merge touches, opens a
+  pull request and says on the sync pull request which one solves it. It never commits to
+  `generated`. A conflict it cannot judge becomes a question on the sync pull request. The
+  merge is left to a person: the pull request says it had conflicts, so `merge-sync-prs.sh`
+  does not take it. Merging it with a merge commit also merges the pull request from
+  `generated`. The daily overview lists a sync with conflicts under "Needs a human" only when
+  the worker could not solve it.
 - Sync pull requests are merged with a merge commit.
 - A sync pull request in which a person would find nothing is merged by
   `bin/merge-sync-prs.sh`, in the same workflow and on the same timetable as R2. It checks
@@ -332,6 +347,7 @@ is busy, so workers run one at a time.
 | `red-run`     | The newest run of a workflow on the default branch is red, and was rerun already or failed more than two hours ago (B3). Not if an open issue of a check reports on a run of that workflow: its `check-issue` worker has it |
 
 | `minor-update` | A Renovate pull request Renovate does not merge by itself, whose build has finished, not labelled `stop-list`, not in a fork. Once per head commit, so a rebase after a fix brings it back (R3). |
+| `sync-conflict` | A fork's sync pull request from `generated` whose merge into `main` has conflicts, with no open pull request of a branch `sync/...-<sha8>` for the same commit. Once per head of `generated` (B4). |
 | `answer`       | A maintainer answered a worker's question on an issue or pull request, or commented on or reviewed a pull request of a worker, or a pull request a worker waits for is merged or closed. Comes before the others. |
 
 A target goes to a worker at most once in seven days. The label `ops-hold` on an issue keeps
@@ -640,7 +656,7 @@ the rollout: update it in the pull request which changes a task.
 | B2   | Periodic builds of all repositories at night, two slots, in order         | running |
 | R2   | Merge green pull requests Renovate left although it should merge them     | running |
 | L    | A worker which hits the subscription limit stops and notes it             | open    |
-| B4   | Fork syncs: approve waiting runs, resolve conflicts of `generated`        | open    |
+| B4   | Fork syncs: approve waiting runs, resolve conflicts of `generated`        | running |
 | B5   | Report changes of the runner image and the JDK                            | open    |
 | K    | Step 3, watching this repository's workflows from a busier repository     | open    |
 | I    | Issues of users: first answer, fix or story                               | open    |
