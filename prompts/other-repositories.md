@@ -18,3 +18,16 @@ request on the same files, a branch, or a story In progress in the repository's 
 which covers it. A finding can be the halfway state of such work. Then do not start a
 second fix and do not ask: say in a comment on the issue which pull request or story covers
 it, and end with `STATUS: nothing-to-do`.
+
+## Answer where you were asked
+
+If you were started for an issue or a pull request, write what you did as a comment there,
+with links, even if the work happened in another issue or pull request. The maintainer reads
+the thread they asked in, not the one you worked in. Start the comment with
+`<!-- ops-worker -->`.
+
+If the rest of the work can only start once a pull request is merged, say so in that
+comment and name the pull request in the hidden line
+`<!-- ops-worker-waits-for: <owner>/<repo>#<number> -->`, one pull request only. When it is
+merged or closed, the search for work starts an `answer` worker for this thread, which
+carries on. Without that line nobody comes back to the work.

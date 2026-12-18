@@ -1,6 +1,7 @@
 # Sourced by find-work.sh. Finds answers to the workers: a comment of a maintainer after a
 # worker's question on an issue, or after a worker's last word on its own pull request, and
-# copies replies in a Slack thread of a question onto the issue first.
+# copies replies in a Slack thread of a question onto the issue first. A worker which waits for a
+# pull request to be merged counts as answered once it is merged or closed (waited_for_merge).
 #
 # Only comments and reviews of people with write access to the repository count (see can_write
 # in lib.sh), plus replies copied from the VanillaBP Slack channel. A comment of anybody else is
@@ -108,6 +109,26 @@ newest_answer() {
       done | tail -n 1
 }
 
+# waited_for_merge <repo> <number>: prints "<id> <url> <time>" when the worker's last question or
+# word in the thread waits for a pull request, named by the hidden line
+# <!-- ops-worker-waits-for: <owner>/<repo>#<number> -->, and that pull request is merged or
+# closed now. <time> is the later of the comment and the merge, so a worker which started after
+# both has carried on already. Prints nothing otherwise. Only a comment of the bot can carry the
+# line: nobody else can write as the bot, so the line takes no instruction from anybody else.
+waited_for_merge() {
+  local repo=$1 number=$2 last target wrepo wnumber closed
+  last=$(thread_items "$repo" "$number" | jq -c --arg bot "$bot" --arg marker "$marker" \
+    '[.[] | select(.login == $bot and (.body | contains($marker)))] | max_by(.at) // empty' 2>/dev/null)
+  [ -n "$last" ] || return 0
+  target=$(jq -r '.body | (capture("<!-- ops-worker-waits-for: (?<t>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+) -->") | .t)? // empty' <<< "$last")
+  [ -n "$target" ] || return 0
+  wrepo=${target%#*} wnumber=${target##*#}
+  closed=$(gh_as "$wrepo" api "repos/$wrepo/pulls/$wnumber" \
+    --jq 'select(.state == "closed") | .merged_at // .closed_at' 2>/dev/null)
+  [ -n "$closed" ] || return 0
+  jq -r --arg closed "$closed" '"\(.id) \(.url) \([.at, $closed] | max)"' <<< "$last"
+}
+
 # link_report_posts: a weekly report or daily overview of this repository which went to Slack
 # without a remembered thread (posted before the reports remembered it) gets it in its body now.
 # The post is found in the channel by the link to the issue.
@@ -145,6 +166,8 @@ find_answers() {
       # an answer needs a worker's question first, as on an issue
       [ "$is_pr" = true ] && [ "$author" != "$bot" ] && is_pr=false
       answer=$(newest_answer "$repo" "$number" "$is_pr")
+      # no answer: maybe the pull request a worker waited for is merged, and its work goes on
+      [ -n "$answer" ] || answer=$(waited_for_merge "$repo" "$number")
       [ -n "$answer" ] || continue
       read -r id url at <<< "$answer"
       taken answer "$repo#$number@$id" && continue

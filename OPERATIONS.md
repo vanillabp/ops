@@ -332,7 +332,7 @@ is busy, so workers run one at a time.
 | `red-run`     | The newest run of a workflow on the default branch is red, and was rerun already or failed more than two hours ago (B3). Not if an open issue of a check reports on a run of that workflow: its `check-issue` worker has it |
 
 | `minor-update` | A Renovate pull request Renovate does not merge by itself, whose build has finished, not labelled `stop-list`, not in a fork. Once per head commit, so a rebase after a fix brings it back (R3). |
-| `answer`       | A maintainer answered a worker's question on an issue or pull request, or commented on or reviewed a pull request of a worker. Comes before the others.                                          |
+| `answer`       | A maintainer answered a worker's question on an issue or pull request, or commented on or reviewed a pull request of a worker, or a pull request a worker waits for is merged or closed. Comes before the others. |
 
 A target goes to a worker at most once in seven days. The label `ops-hold` on an issue keeps
 it away from the workers, for example while the maintainer decides.
@@ -364,6 +364,15 @@ takes no instructions from anybody else. Write access is asked from GitHub per p
 (`can_write` in `bin/lib.sh`), so it does not matter whether it comes from a team, an
 organization role or an invitation. The author association of a comment cannot tell: the
 app sees a private member of the organization as CONTRIBUTOR.
+
+A worker answers in the thread it was started for, even if it did the work in another
+issue or pull request (`prompts/other-repositories.md`). If the rest of its work has to wait
+until a pull request is merged, that comment names the pull request in a hidden line
+`<!-- ops-worker-waits-for: <owner>/<repo>#<number> -->`. Once the pull request is merged or
+closed, the search for work starts an `answer` worker for the thread, once, unless a worker
+started after both the comment and the merge. Only a comment of the app counts, so nobody
+else can start work this way. Without the line, work which waits for a merge came back only
+when the target was free again after seven days, see camunda8-adapter#365.
 
 ### Sessions
 
