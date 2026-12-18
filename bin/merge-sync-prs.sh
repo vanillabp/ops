@@ -72,8 +72,12 @@ fork_field() {
 # when there is no green run or no log, so the caller can tell "no number" from zero.
 tests_of() {
   local repo=$1 sha=$2 event=$3 runs run job total=0 found=
-  runs=$(gh_as "$repo" api "repos/$repo/actions/runs?head_sha=$sha&event=$event&status=success&per_page=50" \
-    --jq '.workflow_runs[].id' 2>/dev/null) || return 0
+  # The conclusion is filtered here, not with status=success in the query: GitHub answered
+  # head_sha, event=push and status=success together with no run at all for the green main
+  # runs of operaton-adapter 0297f1d and cibseven-adapter 46ac35a, while each filter alone
+  # found them. So every sync since those merges was held for "a test count is missing".
+  runs=$(gh_as "$repo" api "repos/$repo/actions/runs?head_sha=$sha&event=$event&per_page=50" \
+    --jq '.workflow_runs[] | select(.conclusion == "success") | .id' 2>/dev/null) || return 0
   for run in $runs; do
     for job in $(gh_as "$repo" api --paginate "repos/$repo/actions/runs/$run/jobs?per_page=100" \
         --jq '.jobs[] | select(.conclusion == "success") | .id' 2>/dev/null); do
