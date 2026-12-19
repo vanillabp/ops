@@ -41,10 +41,14 @@ can_write() {
 # A run which waits counts too: 'requested', 'waiting' and 'pending' come before 'queued', for
 # example while a run waits for another one of its concurrency group. It starts without anybody
 # asking for a slot again.
+# GitHub's own runs do not count: code scanning, automatic dependency submission and Dependabot
+# run with the event 'dynamic'. They are short, they start on every push to the default branch,
+# and nobody here waits for them, so they would only hold the slots.
 runs_of() {
   local count
   count=$(gh_as "$1" api "repos/$1/actions/runs?per_page=20" \
-    --jq '[.workflow_runs[] | select(.status | IN("requested", "waiting", "pending", "queued", "in_progress"))] | length' 2>/dev/null) \
+    --jq '[.workflow_runs[] | select(.event != "dynamic")
+           | select(.status | IN("requested", "waiting", "pending", "queued", "in_progress"))] | length' 2>/dev/null) \
     && [[ "$count" =~ ^[0-9]+$ ]] && echo "$count"
 }
 

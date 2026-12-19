@@ -186,7 +186,9 @@ def running_builds():
             silent.append(repo)
             continue
         for run in json.loads(answer)["workflow_runs"]:
-            if run["status"] in NOT_ENDED:
+            # GitHub's own runs (code scanning, dependency submission, Dependabot) take no
+            # slot, the same as in runs_of of lib.sh
+            if run["status"] in NOT_ENDED and run.get("event") != "dynamic":
                 runs.append((repo, run))
     return runs, silent
 
