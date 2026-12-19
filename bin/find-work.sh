@@ -11,6 +11,8 @@
 #                conflicts, with no open pull request of a branch sync/...-<sha8> (task B4)
 #   user-issue   an open issue of somebody without write access, opened in the last 14 days,
 #                which nobody of the project answered yet (tasks I1 to I3)
+#   security-alert the open Dependabot alerts of severity high or critical of one package, in
+#                all repositories (task S)
 #   check-issue  an open issue which a check opened (author github-actions, or the label
 #                client-configuration), with no open pull request which closes it
 #   red-run      the newest run of a workflow on the default branch is red, and it was rerun
@@ -124,6 +126,31 @@ for repo in $(repos); do
     start user-issue "$repo" "$number" "$url"
   done <<< "$issues"
 done
+
+# 0d. Security alerts (task S): the open Dependabot alerts of severity high or critical, one
+# worker per package. A vulnerable library shows up in many alerts at once (one per advisory and
+# manifest, and again in each repository which uses it), and one version raise closes them all,
+# so the worker takes all alerts of its package in all repositories. It is started for the
+# repository with the most of them, a fork last: a fork takes the code of the Camunda 7 adapter
+# by the sync. The worker finds where the dependency comes from and raises it, or says what
+# holds the fix back.
+# Alerts of code scanning and secret scanning go to no worker: they are about our own code and
+# our own secrets, and the weekly report points a maintainer to them. A repository whose
+# alerts cannot be read (the feature is off, or the app may not read them) has none here.
+# The target is the lowest number of an alert of the package in that repository, not the
+# package: the name of a worker run is public, and an open alert is not announced.
+while read -r repo number url; do
+  [ -n "$number" ] || continue
+  taken security-alert "$repo#$number" && continue
+  start security-alert "$repo" "$number" "$url"
+done < <("$(dirname "$0")/security-alerts.sh" dependabot \
+  | jq -r -s --arg forks "$forks" '
+      [.[] | select((.unreadable | not) and (.severity == "high" or .severity == "critical"))]
+      | group_by(.package)[]
+      | (group_by(.repository)
+         | sort_by(.[0].repository as $repo | [($forks | contains(" " + $repo + " ")), -length])
+         | .[0] | min_by(.number)) as $alert
+      | "\($alert.repository) \($alert.number) \($alert.url)"')
 
 # 1. Issues which a check opened
 for repo in $(repos); do

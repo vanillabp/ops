@@ -24,10 +24,26 @@ jobs:
           client-id: ${{ vars.OPS_APP_CLIENT_ID }}
           private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
           owner: vanillabp
+      # the security alerts (task S) are read in every organisation
+      - id: blueprints
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.OPS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
+          owner: vanillabp-blueprints
+      - id: phactum
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.OPS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
+          owner: Phactum
+          repositories: mongodb-changesets
       - uses: ./.github/actions/claude
       - name: Write the report if it is time
         env:
           GH_TOKEN_VANILLABP: ${{ steps.vanillabp.outputs.token }}
+          GH_TOKEN_BLUEPRINTS: ${{ steps.blueprints.outputs.token }}
+          GH_TOKEN_PHACTUM: ${{ steps.phactum.outputs.token }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_CHANNEL_ID: ${{ vars.SLACK_CHANNEL_ID }}
