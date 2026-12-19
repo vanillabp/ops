@@ -68,6 +68,35 @@ slack=$(mktemp)
     echo
   fi
 
+  # Task S: only numbers and links into the Security tabs, which only maintainers can open.
+  # This repository is public, and an open alert is not something to announce.
+  alerts=$(mktemp)
+  "$(dirname "$0")/security-alerts.sh" > "$alerts"
+  echo "## Security alerts"
+  echo
+  jq -r -s '
+    [.[] | select(.unreadable | not)] | group_by(.repository)[]
+    | (group_by(.kind) | map("\(length) \(.[0].kind)"
+        + (if .[0].kind == "secret-scanning" then ""
+           else " (" + (group_by(.severity) | map("\(length) \(.[0].severity // "unknown")") | join(", ")) + ")" end))
+      | join(", ")) as $counts
+    | "- [\(.[0].repository)](https://github.com/\(.[0].repository)/security): \($counts)"' "$alerts"
+  if ! jq -e -s 'any(.[]; .unreadable | not)' "$alerts" >/dev/null; then
+    echo "- No open alert in any repository which could be read."
+  fi
+  unread=$(jq -r -s '[.[] | select(.unreadable)] | group_by(.kind)[]
+    | "- \(.[0].kind) could not be read in \(length) repositories: \(map(.repository) | join(", ")). Usually the feature is off there, or the app may not read it."' "$alerts")
+  if [ -n "$unread" ]; then
+    echo
+    echo "$unread"
+  fi
+  echo
+  jq -r -s '[.[] | select(.kind == "secret-scanning" and (.unreadable | not))] | group_by(.repository)[]
+    | "Secret scanning: \(length) open alert(s) in \(.[0].repository), see its Security tab"' "$alerts" >> "$slack"
+  jq -r -s '[.[] | select(.kind == "code-scanning" and (.unreadable | not) and (.severity == "critical" or .severity == "high"))]
+    | group_by(.repository)[] | "Code scanning: \(length) high or critical alert(s) in \(.[0].repository), see its Security tab"' "$alerts" >> "$slack"
+  rm -f "$alerts"
+
   echo "## The week in numbers"
   echo
   since=$(date -u -d '-7 days' +%F)

@@ -372,6 +372,7 @@ is busy, so workers run one at a time.
 | `minor-update` | A Renovate pull request Renovate does not merge by itself, whose build has finished, not labelled `stop-list`, not in a fork. Once per head commit, so a rebase after a fix brings it back (R3). |
 | `sync-conflict` | A fork's sync pull request from `generated` whose merge into `main` has conflicts, with no open pull request of a branch `sync/...-<sha8>` for the same commit. Once per head of `generated` (B4). |
 | `user-issue`  | An open issue of somebody without write access, opened in the last 14 days, which nobody of the project answered yet (I1 to I3). |
+| `security-alert` | An open Dependabot alert of severity high or critical (S). |
 | `answer`       | A maintainer answered a worker's question on an issue or pull request, or commented on or reviewed a pull request of a worker, or a pull request a worker waits for is merged or closed. Comes before the others. |
 
 A target goes to a worker at most once in seven days. The label `ops-hold` on an issue keeps
@@ -482,7 +483,8 @@ lists:
    shows whether the subscription still fits.
 2. Every stop list entry without a review date, with the question whether it stays and
    until when.
-3. The week in numbers: runs rerun after an infrastructure failure, and more as the later
+3. The open security alerts per repository, as numbers with links (task S).
+4. The week in numbers: runs rerun after an infrastructure failure, and more as the later
    stages add their work.
 
 The new report closes the report of the week before with the comment "Followed by" and a
@@ -509,10 +511,31 @@ The token lasts one year, see task T2.
 
 ## Further tasks
 
-### S. Security (Claude, weekly)
+### S. Security (Script weekly, Claude per alert)
 
-Read Dependabot alerts and secret scanning alerts of all repositories. A fix only
-available in a blocked line is a reason to review the stop list entry; Claude asks.
+`bin/security-alerts.sh` reads the open alerts of Dependabot, code scanning and secret scanning
+of every repository of `repos.txt`. It needs the security features on in each repository (a
+code security configuration of the organisation) and the app's read permission for the three
+kinds of alert. A list GitHub refuses is reported as not readable, never as "no alerts".
+
+- **Weekly report**: the number of open alerts per repository, kind and severity, each linked to
+  the repository's Security tab, and the lists which could not be read. Secret scanning alerts
+  and high or critical code scanning alerts also go to Slack, as a line which names only the
+  repository.
+- **Worker `security-alert`**: an open Dependabot alert of severity high or critical. The
+  worker finds where the dependency comes from (our own pin, a platform BOM, a library, a test
+  tool), looks for a fix under way and at the stop list, and raises the version in a pull request
+  when the fix is ours. A version a platform BOM manages is not overridden without a maintainer;
+  a fix only available in a blocked line is a reason to review the stop list entry, and the
+  worker asks. In a fork the fix goes into the Camunda 7 adapter, which the sync follows.
+- Code scanning and secret scanning alerts go to no worker. They are about our own code and our
+  own secrets, and a maintainer handles them.
+
+This repository and its runs are public, an alert page is visible to maintainers only. So
+neither the report nor a worker names the package, the advisory or the weakness of an open
+alert; they link the alert. A fix pull request names the version raise like every update. The
+Claude session of a `security-alert` worker is not kept as an artifact. Only a maintainer
+dismisses an alert.
 
 ### U. Upstream releases (Script, weekly)
 
@@ -684,7 +707,7 @@ the rollout: update it in the pull request which changes a task.
 | B5   | Report changes of the runner image and the JDK                            | open    |
 | K    | Step 3, watching this repository's workflows from a busier repository     | open    |
 | I    | Issues of users: first answer, fix or story (I4 and discussions open)     | running |
-| S    | Security alerts, weekly                                                   | open    |
+| S    | Security alerts: weekly numbers, a worker per high Dependabot alert       | running |
 | U    | Upstream releases and end of life                                         | open    |
 | P    | Release preparation                                                       | open    |
 | D    | Documentation follow-up after a feature                                   | open    |
