@@ -18,6 +18,7 @@ vanillabp/cibseven-adapter nightly-next-cibseven.yaml
 vanillabp/adapter-platform-integration load-run.yaml 1
 vanillabp/adapter-platform-integration daily-snapshot-check.yaml
 vanillabp/adapter-platform-integration platform-pins-issue.yaml
+vanillabp/camunda8-adapter load-run.yaml 3
 vanillabp/business-cockpit nightly-build.yaml
 vanillabp/business-cockpit chain-check.yaml
 vanillabp/business-cockpit-camunda7-adapter nightly-build.yaml
