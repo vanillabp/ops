@@ -15,9 +15,13 @@ All input is in the directory `data/`:
   check opened (a worker takes those); the others are issues of people. `foundIn` is the
   line of the issue which names the pull request that brought the change, for example
   "https://github.com/.../pull/344, which raises Camunda 8 client from 8.10.10 to 8.10.12".
+  It is null when the issue has no such line, as every issue of a person.
 - `red-runs.jsonl`: per repository and workflow, the newest completed run on the default
   branch, if it failed.
 - `runs-waiting-for-approval.jsonl`: runs which wait for a maintainer to approve them.
+- `unreadable.jsonl`: per repository the lists above which could not be read, with gh's
+  error. An empty list file means there is nothing to list, unless this file names the list
+  for some repository: then the list is incomplete for that repository.
 - `previous-overview.json`: yesterday's overview issue and its comments. The comments are
   what the workers did since then.
 - `ops-workflows.json`: the state of the workflows of vanillabp/ops.
@@ -51,6 +55,8 @@ request, issue, item and run. Leave a section out if it has nothing to say, exce
      `sync-conflict` worker asked a question or found nothing to do. While the worker has not
      run yet or its pull request is open, the sync pull request belongs under "Waiting".
    - Workflows of vanillabp/ops whose state is not `active`.
+   - Lists which could not be read (`unreadable.jsonl`): one line per repository with the
+     lists and the gist of the error, and the note that the overview is incomplete there.
 3. **Done by the workers since yesterday.** From the comments in
    `previous-overview.json`. One line each.
 4. **Waiting.**

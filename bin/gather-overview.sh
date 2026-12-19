@@ -70,6 +70,13 @@ rm "$out/projects.raw.json"
 : > "$out/issues.jsonl"
 : > "$out/red-runs.jsonl"
 : > "$out/runs-waiting-for-approval.jsonl"
+: > "$out/unreadable.jsonl"
+# A list which could not be read is written down here with gh's error, so that the overview can
+# say so. Without it a failed call and a repository without entries look the same: an empty file.
+unreadable() {
+  jq -n -c --arg repository "$1" --arg list "$2" --rawfile error "$out/.error" \
+    '{repository: $repository, list: $list, error: ($error | rtrimstr("\n"))}' >> "$out/unreadable.jsonl"
+}
 # A pull request of a maintainer which changed in the last three days comes from ongoing
 # development in an interactive session; the overview leaves it out to stay short. Once it
 # lies still for three days it shows up, because then it was probably forgotten.
@@ -86,22 +93,24 @@ for repo in $(repos); do
     --json number,title,url,author,isDraft,createdAt,updatedAt,reviewDecision,mergeStateStatus,labels \
     --jq ".[] | select(.number as \$n | ${in_development:-[]} | index(\$n) | not)
           | . + {repository: \"$repo\", author: .author.login, labels: [.labels[].name]}" \
-    >> "$out/pull-requests.jsonl" 2>/dev/null
+    >> "$out/pull-requests.jsonl" 2>"$out/.error" || unreadable "$repo" pull-requests
 
   gh_as "$repo" pr list -R "$repo" --state open --limit 100 --author app/renovate \
     --json number,title,url,createdAt,mergeStateStatus \
     --jq ".[] | . + {repository: \"$repo\"}" \
-    >> "$out/renovate-pull-requests.jsonl" 2>/dev/null
+    >> "$out/renovate-pull-requests.jsonl" 2>"$out/.error" || unreadable "$repo" renovate-pull-requests
 
   # Open issues, without the Dependency Dashboard of Renovate. "fromCheck" marks the ones a check
   # opened; they are what the workers take.
-  [ "$repo" != vanillabp/ops ] && gh_as "$repo" issue list -R "$repo" --state open --limit 100 \
-    --json number,title,url,author,labels,createdAt,body \
-    --jq ".[] | select(.author.login != \"app/renovate\") | (.labels | map(.name)) as \$labels
-          | {repository: \"$repo\", number, title, url, author: .author.login, labels: \$labels, createdAt,
-             foundIn: ((.body // \"\") | capture(\"Found in:\\\\*\\\\* *(?<line>[^\\n]+)\")?.line),
-             fromCheck: (.author.login == \"app/github-actions\" or (\$labels | index(\"client-configuration\") != null))}" \
-    >> "$out/issues.jsonl" 2>/dev/null
+  if [ "$repo" != vanillabp/ops ]; then
+    gh_as "$repo" issue list -R "$repo" --state open --limit 100 \
+      --json number,title,url,author,labels,createdAt,body \
+      --jq ".[] | select(.author.login != \"app/renovate\") | (.labels | map(.name)) as \$labels
+            | {repository: \"$repo\", number, title, url, author: .author.login, labels: \$labels, createdAt,
+               foundIn: ([(.body // \"\") | capture(\"Found in:\\\\*\\\\* *(?<line>[^\\n]+)\")] | .[0].line),
+               fromCheck: (.author.login == \"app/github-actions\" or (\$labels | index(\"client-configuration\") != null))}" \
+      >> "$out/issues.jsonl" 2>"$out/.error" || unreadable "$repo" issues
+  fi
 
   default=$(gh_as "$repo" api "repos/$repo" --jq .default_branch 2>/dev/null)
   active=$(active_workflows "$repo")
@@ -109,12 +118,13 @@ for repo in $(repos); do
     --jq "[.workflow_runs[] | select(.workflow_id | IN($active[]))] | group_by(.workflow_id)[] | max_by(.created_at)
           | select(.conclusion == \"failure\" or .conclusion == \"timed_out\")
           | {repository: \"$repo\", workflow: .name, url: .html_url, attempt: .run_attempt, since: .created_at}" \
-    >> "$out/red-runs.jsonl" 2>/dev/null
+    >> "$out/red-runs.jsonl" 2>"$out/.error" || unreadable "$repo" red-runs
 
   gh_as "$repo" api "repos/$repo/actions/runs?status=action_required&per_page=20" \
     --jq ".workflow_runs[] | {repository: \"$repo\", workflow: .name, url: .html_url, actor: .actor.login, since: .created_at}" \
-    >> "$out/runs-waiting-for-approval.jsonl" 2>/dev/null
+    >> "$out/runs-waiting-for-approval.jsonl" 2>"$out/.error" || unreadable "$repo" runs-waiting-for-approval
 done
+rm -f "$out/.error"
 
 # What the workers did: the comments on the open overview issue
 previous=$(open_overview)
