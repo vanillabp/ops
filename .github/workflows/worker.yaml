@@ -1,4 +1,4 @@
-# Tasks B3, B4 and I1 to I3 and the issues of checks, see "Workers" in OPERATIONS.md. Started by find-work.yaml
+# Tasks B3, B4, I1 to I3, S and the issues of checks, see "Workers" in OPERATIONS.md. Started by find-work.yaml
 # for one target at a time; a person can start it by hand too. Claude (Opus) works in a
 # checkout of vanillabp/development-workspace with the target repository inside it.
 name: Worker
@@ -8,15 +8,15 @@ on:
   workflow_dispatch:
     inputs:
       kind:
-        description: check-issue, red-run, answer, minor-update, sync-conflict or user-issue
+        description: check-issue, red-run, answer, minor-update, sync-conflict, user-issue or security-alert
         required: true
         type: choice
-        options: [check-issue, red-run, answer, minor-update, sync-conflict, user-issue]
+        options: [check-issue, red-run, answer, minor-update, sync-conflict, user-issue, security-alert]
       repository:
         description: owner/name of the repository
         required: true
       target:
-        description: the issue number, the workflow id of the red run, <number>@<comment id> of an answer, or <number>@<head sha> of an update or a sync with conflicts
+        description: the issue number, the number of a security alert, the workflow id of the red run, <number>@<comment id> of an answer, or <number>@<head sha> of an update or a sync with conflicts
         required: true
       url:
         description: the link of the issue, of the red run, or of the answer
@@ -164,8 +164,10 @@ jobs:
             --allowedTools "Bash,Read,Write,Edit,Glob,Grep,WebFetch" \
             --add-dir "$OPS_DIR" "$OUT_DIR"
 
+      # The session of a security alert holds what the alert says, and the artifacts of this
+      # public repository can be downloaded by anybody logged in to GitHub, so it is not kept.
       - name: Save the session
-        if: always()
+        if: always() && inputs.kind != 'security-alert'
         uses: ./ops/.github/actions/save-claude-session
         with:
           directory: ${{ steps.claude.outputs.directory }}

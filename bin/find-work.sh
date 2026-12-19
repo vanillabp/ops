@@ -11,6 +11,7 @@
 #                conflicts, with no open pull request of a branch sync/...-<sha8> (task B4)
 #   user-issue   an open issue of somebody without write access, opened in the last 14 days,
 #                which nobody of the project answered yet (tasks I1 to I3)
+#   security-alert an open Dependabot alert of severity high or critical (task S)
 #   check-issue  an open issue which a check opened (author github-actions, or the label
 #                client-configuration), with no open pull request which closes it
 #   red-run      the newest run of a workflow on the default branch is red, and it was rerun
@@ -124,6 +125,19 @@ for repo in $(repos); do
     start user-issue "$repo" "$number" "$url"
   done <<< "$issues"
 done
+
+# 0d. Security alerts (task S): an open Dependabot alert of severity high or critical. The
+# worker finds where the dependency comes from and raises it, or says what holds the fix back.
+# Alerts of code scanning and secret scanning go to no worker: they are about our own code and
+# our own secrets, and the weekly report points a maintainer to them. A repository whose
+# alerts cannot be read (the feature is off, or the app may not read them) has none here.
+while read -r repo number url; do
+  [ -n "$number" ] || continue
+  taken security-alert "$repo#$number" && continue
+  start security-alert "$repo" "$number" "$url"
+done < <("$(dirname "$0")/security-alerts.sh" dependabot \
+  | jq -r 'select((.unreadable | not) and (.severity == "high" or .severity == "critical"))
+           | "\(.repository) \(.number) \(.url)"')
 
 # 1. Issues which a check opened
 for repo in $(repos); do
