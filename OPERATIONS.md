@@ -372,7 +372,7 @@ is busy, so workers run one at a time.
 | `minor-update` | A Renovate pull request Renovate does not merge by itself, whose build has finished, not labelled `stop-list`, not in a fork. Once per head commit, so a rebase after a fix brings it back (R3). |
 | `sync-conflict` | A fork's sync pull request from `generated` whose merge into `main` has conflicts, with no open pull request of a branch `sync/...-<sha8>` for the same commit. Once per head of `generated` (B4). |
 | `user-issue`  | An open issue of somebody without write access, opened in the last 14 days, which nobody of the project answered yet (I1 to I3). |
-| `security-alert` | An open Dependabot alert of severity high or critical (S). |
+| `security-alert` | The open Dependabot alerts of severity high or critical of one package, in all repositories (S). |
 | `answer`       | A maintainer answered a worker's question on an issue or pull request, or commented on or reviewed a pull request of a worker, or a pull request a worker waits for is merged or closed. Comes before the others. |
 
 A target goes to a worker at most once in seven days. The label `ops-hold` on an issue keeps
@@ -522,8 +522,12 @@ kinds of alert. A list GitHub refuses is reported as not readable, never as "no 
   the repository's Security tab, and the lists which could not be read. Secret scanning alerts
   and high or critical code scanning alerts also go to Slack, as a line which names only the
   repository.
-- **Worker `security-alert`**: an open Dependabot alert of severity high or critical. The
-  worker finds where the dependency comes from (our own pin, a platform BOM, a library, a test
+- **Worker `security-alert`**: the open Dependabot alerts of severity high or critical of one
+  package, in all repositories. A library shows up in many alerts (one per advisory and manifest,
+  and again in each repository which uses it), and one version raise closes them all: on
+  2026-12-19 about 120 alerts came from twelve packages. The worker is started for the repository
+  with the most of them, a fork last, with the number of one alert as its target, because the
+  names of worker runs are public. It finds where the dependency comes from (our own pin, a platform BOM, a library, a test
   tool), looks for a fix under way and at the stop list, and raises the version in a pull request
   when the fix is ours. A version a platform BOM manages is not overridden without a maintainer;
   a fix only available in a blocked line is a reason to review the stop list entry, and the
