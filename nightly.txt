@@ -5,6 +5,7 @@
 #
 # <owner/repo> <workflow file> [days: 1-7, Monday is 1; all days if left out]
 vanillabp/camunda7-adapter nightly-platform-snapshot.yaml
+vanillabp/camunda7-adapter load-run.yaml 5
 vanillabp/camunda8-adapter line-matrix.yaml
 vanillabp/process-engine-api-adapter nightly-platform-snapshot.yaml
 vanillabp/hazelcast-shared-election-cache nightly-platform-snapshot.yaml
