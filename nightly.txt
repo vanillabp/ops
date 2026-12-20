@@ -8,6 +8,7 @@ vanillabp/camunda7-adapter nightly-platform-snapshot.yaml
 vanillabp/camunda7-adapter load-run.yaml 5
 vanillabp/camunda8-adapter line-matrix.yaml
 vanillabp/process-engine-api-adapter nightly-platform-snapshot.yaml
+vanillabp/process-engine-api-adapter load-run.yaml 4
 vanillabp/hazelcast-shared-election-cache nightly-platform-snapshot.yaml
 vanillabp/gruelbox-phase-two-outbox nightly-platform-snapshot.yaml
 vanillabp/cibseven-adapter sync-from-camunda7.yaml
