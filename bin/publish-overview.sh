@@ -16,16 +16,23 @@ ops() { gh_as vanillabp/ops "$@"; }
 ops label create daily-overview -R vanillabp/ops --color BFD4F2 \
   --description "The daily overview of the VanillaBP repositories" 2>/dev/null || true
 
-# The board table is rendered by the script that collected the data, not by Claude
-if [ -s "$dir/../data/boards-table.md" ]; then
-  if grep -q '<!-- boards -->' "$dir/overview.md"; then
-    awk -v table="$dir/../data/boards-table.md" '
-      /<!-- boards -->/ { while ((getline line < table) > 0) print line; next } { print }' \
-      "$dir/overview.md" > "$dir/overview.with-boards.md" && mv "$dir/overview.with-boards.md" "$dir/overview.md"
-  else
-    { echo; echo "## Project boards"; echo; cat "$dir/../data/boards-table.md"; } >> "$dir/overview.md"
+# The tables and the pull requests under "Needs a human" are rendered by the scripts that
+# collected the data (gather-overview.sh, pr-status.sh), not by Claude. Claude writes a marker
+# line where each belongs; without the marker the part is added at the end.
+data="$dir/../data"
+put() { # put <marker> <file> <heading if the marker is missing>
+  [ -f "$2" ] || return 0
+  if grep -qF "<!-- $1 -->" "$dir/overview.md"; then
+    awk -v marker="<!-- $1 -->" -v file="$2" '
+      index($0, marker) { while ((getline line < file) > 0) print line; next } { print }' \
+      "$dir/overview.md" > "$dir/overview.new.md" && mv "$dir/overview.new.md" "$dir/overview.md"
+  elif [ -s "$2" ]; then
+    { echo; echo "## $3"; echo; cat "$2"; } >> "$dir/overview.md"
   fi
-fi
+}
+put needs-a-human-pull-requests "$data/needs-a-human-pull-requests.md" "Pull requests which need a human"
+put pull-requests "$data/pull-requests-table.md" "Open pull requests"
+put boards "$data/boards-table.md" "Project boards"
 
 previous=$(open_overview)
 
@@ -36,8 +43,8 @@ if [ -n "$previous" ]; then
   previous_summary=$(ops issue view "$previous" -R vanillabp/ops --json body --jq .body \
     | sed -n 's/^<!-- slack-summary: \(.*\) -->$/\1/p' | head -n 1 | base64 -d 2>/dev/null || true)
 fi
-summary_now=""
-[ -s "$dir/slack.txt" ] && summary_now=$(cat "$dir/slack.txt")
+# The pull requests come from pr-status.sh, everything else from Claude
+summary_now=$(cat "$data/slack-pull-requests.txt" "$dir/slack.txt" 2>/dev/null | sed "/^ *$/d" | sort -u || true)
 printf '\n<!-- slack-summary: %s -->\n' "$(printf '%s' "$summary_now" | base64 -w0)" >> "$dir/overview.md"
 # the Claude session which wrote it, so an answer to the overview can continue it
 [ -n "${CLAUDE_SESSION:-}" ] && printf '<!-- claude-session: %s -->\n' "$CLAUDE_SESSION" >> "$dir/overview.md"

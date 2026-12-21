@@ -38,8 +38,7 @@ if [ "${busy_workers:-0}" -gt 0 ]; then
   exit 0
 fi
 
-recent=$(ops run list -R vanillabp/ops -w worker.yaml -L 200 --json displayTitle,createdAt \
-  --jq ".[] | select(.createdAt > \"$(date -u -d '-7 days' +%FT%TZ)\") | .displayTitle")
+recent=$(recent_worker_runs)
 taken() { grep -qxF "Worker $1 $2" <<< "$recent"; }
 recent_runs=$(ops run list -R vanillabp/ops -w worker.yaml -L 200 --json displayTitle,createdAt)
 # answered_since <repo#number> <time>: did an answer worker start on that thread after <time>?
@@ -176,12 +175,7 @@ for repo in $(repos); do
   [[ "$forks" == *" $repo "* ]] && continue
   prs=$(gh_as "$repo" pr list -R "$repo" --state open --limit 100 \
     --json number,url,author,labels,body,headRefOid,statusCheckRollup \
-    --jq '.[] | select(.author.login == "app/renovate")
-          | select([.labels[].name] | (index("stop-list") or index("ops-hold")) | not)
-          | select(.body | contains("**Automerge**: Disabled"))
-          | select((.statusCheckRollup | length) > 0)
-          | select([.statusCheckRollup[] | (.status // "COMPLETED") != "COMPLETED" or (.state // "") == "PENDING"] | any | not)
-          | "\(.number) \(.headRefOid[0:7]) \(.url)"' 2>/dev/null)
+    --jq "$pr_conditions"'.[] | select(minor_update_for_worker) | "\(.number) \(.headRefOid[0:7]) \(.url)"' 2>/dev/null)
   while read -r number sha url; do
     [ -n "$number" ] || continue
     taken minor-update "$repo#$number@$sha" && continue

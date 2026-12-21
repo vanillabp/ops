@@ -17,15 +17,7 @@ day_ago=$(date -u -d '-1 day' +%FT%TZ)
 for repo in $(repos); do
   candidates=$(gh_as "$repo" pr list -R "$repo" --state open --limit 100 --author app/renovate \
     --json number,url,title,body,createdAt,isDraft,mergeStateStatus,headRefOid,labels,statusCheckRollup \
-    --jq ".[] | select(.isDraft | not) | select(.createdAt < \"$day_ago\")
-          | select(.body | test(\"Automerge\\\\*\\\\*: Enabled\"))
-          | select([.labels[].name] | index(\"stop-list\") | not)
-          | select([.labels[].name] | index(\"from-user-issue\") | not)
-          | select(.mergeStateStatus == \"CLEAN\")
-          | select((.statusCheckRollup | length) > 0)
-          | select(all(.statusCheckRollup[]; (.conclusion // .state) as \$c
-                       | \$c == \"SUCCESS\" or \$c == \"SKIPPED\" or \$c == \"NEUTRAL\"))
-          | \"\(.number) \(.headRefOid) \(.url)\"" 2>/dev/null)
+    --jq "$pr_conditions .[] | select(left_by_renovate(\"$day_ago\")) | \"\\(.number) \\(.headRefOid) \\(.url)\"" 2>/dev/null)
   while read -r number sha url; do
     [ -n "$number" ] || continue
     need=$(weight_of "$repo")

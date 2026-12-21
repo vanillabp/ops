@@ -455,24 +455,51 @@ any more.
 The overview lists, in this order:
 
 1. Still red: runs on the default branches which are red.
-2. Needs a human: questions from workers, pull requests waiting for a review (also those of
-   the workers), new issues of people, runs waiting for approval.
+2. Needs a human: only what no automatic path takes on. A maintainer's review or decision,
+   questions from workers, new issues of people, runs waiting for approval, and every pull
+   request for which no rule applies.
 3. Done by the workers since the last report.
-4. Waiting: Renovate pull requests held back by the stop list (counted per entry), minor
-   updates waiting for a check, drafts, issues of checks, older issues of people.
-5. Project boards: a table per board with Backlog, Ready, In progress and In review, then
+4. Waiting: issues of checks, older issues of people.
+5. Open pull requests: a table of every open pull request of every repository, grouped by
+   status, each with the reason and a link to the rule behind it.
+6. Project boards: a table per board with Backlog, Ready, In progress and In review, then
    items longer than 5 working days in progress or review and items in Ready without
    acceptance criteria.
 
-Pull requests of maintainers come from ongoing development in interactive sessions. The
-overview leaves them out while they change; one which has not changed for three days shows
-up, because it was probably left lying. Pull requests of the workers, of Renovate and of
-contributors always show up. So the overview is about the operations work, and stays short
-enough that people keep reading it.
+### The status of a pull request
 
-Only part 2 goes to Slack, one line per item and the link to the issue, and only when it
-differs from part 2 of the previous overview. If nothing changed or nothing needs a
-human, nobody is notified.
+A script gives every open pull request one status, not Claude (`bin/pr-status.sh`, called by
+`bin/gather-overview.sh`). It takes its conditions from `pr_conditions` in `bin/lib.sh`, the
+same ones `bin/find-work.sh` and `bin/merge-left-updates.sh` use, so the overview cannot
+promise a path the workers do not take. The first status which fits wins:
+
+| Status                     | When                                                                                                                                                                                                                                                                                                      | Rule                                |
+|----------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------|
+| Story                      | Its body links a board item (`projects/<n>?pane=issue&itemId=<id>`), it closes an issue on a board, or it is on a board itself                                                                                                                                                                            | the story                           |
+| Draft                      | A draft                                                                                                                                                                                                                                                                                                   | O                                   |
+| Held back by the stop list | Renovate, label `stop-list`; the entry, or "indirect case"                                                                                                                                                                                                                                                | STOP-LIST.md                        |
+| Comes with the sync        | Renovate in a fork                                                                                                                                                                                                                                                                                        | R4                                  |
+| Checks running             | Renovate or a sync whose checks run; says who takes it next                                                                                                                                                                                                                                               | R2, R3, B4                          |
+| Renovate merges it         | Renovate, "Automerge: Enabled", green: Renovate merges it, or R2 after a day                                                                                                                                                                                                                              | R2                                  |
+| Waits for the R3 worker    | Renovate, a minor or major the R3 worker takes (green or red), and when the next worker can run                                                                                                                                                                                                           | R3                                  |
+| Waits for a fix            | The R3 worker took this commit and waits for its fix to be merged                                                                                                                                                                                                                                         | R3                                  |
+| Fork sync                  | A sync which `merge-sync-prs.sh` approves or merges, or whose conflicts a worker solves or has solved                                                                                                                                                                                                     | B4                                  |
+| In development             | A maintainer's pull request which changed in the last three days                                                                                                                                                                                                                                          | O                                   |
+| Waits for a maintainer     | A worker's pull request, a client report of business-cockpit-camunda8-adapter (decision 33 there), a sync with solved conflicts or with findings, an R3 update the worker left to a person, the label `ops-hold`, a contributor's pull request, a maintainer's pull request with no change for three days | Workers, decision 33, B4, R3, I4, O |
+| No rule applies            | Anything else, for example a red update which Renovate would merge, or an update without checks                                                                                                                                                                                                           | the rule closest to it              |
+
+A pull request which belongs to a story is grouped by that story, with the story's status,
+and never waits for a human: the story is somebody's work. Only when the story itself stands
+still for more than 5 working days does it show up, under the boards.
+
+The table, the pull requests under "Needs a human" and their Slack lines are rendered by the
+script. Claude writes the rest. A repository whose pull requests cannot be read is listed
+as such, never as having none.
+
+The Slack summary holds only the items of "Needs a human", one line per item, the pull
+requests with their rule and its link, and the link to the issue. It is posted only when it
+differs from the summary of the previous overview. If nothing changed or nothing needs a
+human, nobody is notified. Nothing a worker, a script or Renovate will handle goes to Slack.
 
 ## W. Weekly report (Script)
 
