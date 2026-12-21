@@ -21,6 +21,9 @@
 #                already or failed more than two hours ago, so task B1 had its chance; not if
 #                an open issue of a check reports on a run of that workflow, because the
 #                check-issue worker has that one
+#   doc-follow-up a pull request of a person merged in the last seven days which changed
+#                production code, with no follow-up comment of the app yet (see
+#                doc-follow-ups.sh); comes last, because nothing breaks while it waits (task D)
 #
 # A target is not given to a worker twice within seven days. The label ops-hold keeps an issue
 # away from the workers, for example while the maintainer decides.
@@ -207,5 +210,17 @@ for repo in $(repos); do
     start red-run "$repo" "$workflow" "$url"
   done <<< "$runs"
 done
+
+# 4. Documentation follow-up (task D): a merged pull request which changed production code gets
+# a worker which brings the change into the wiki, the skills and the blueprints. It ends with a
+# comment with the marker <!-- doc-follow-up --> on the pull request, so the pull request drops
+# out of the list. A rule on the changed files starts it, not a label, so nobody has to remember
+# to set one. Last, because the other work fixes something which is broken now.
+while read -r repo number url; do
+  [ -n "$number" ] || continue
+  taken doc-follow-up "$repo#$number" && continue
+  start doc-follow-up "$repo" "$number" "$url"
+done < <("$(dirname "$0")/doc-follow-ups.sh" \
+  | jq -r 'select((.unreadable | not) and .follow_up == null) | "\(.repository) \(.number) \(.url)"')
 
 summary "Nothing for a worker."
