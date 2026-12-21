@@ -258,6 +258,11 @@ A run which is still red after one rerun, or red for a reason B1 does not know:
 2. Flaky test: rerun once more, then report it in the daily overview.
 3. Real failure: open a fix pull request, or a story if the fix is bigger.
 
+A red preview line of Camunda 8 (an alpha, such as 8.11) is not a failure for this task. The
+line is work in progress: it is built at night and publishes only a snapshot, and a red night
+of it stops nothing, neither a pull request nor a release of the other lines. Its issues carry
+the label `preview-line`, and the search for work leaves them out.
+
 ### B4. Fork syncs (Script, Claude for conflicts)
 
 - A sync pull request waiting with `action_required` gets its run approved by
