@@ -14,7 +14,9 @@
 #   security-alert the open Dependabot alerts of severity high or critical of one package, in
 #                all repositories (task S)
 #   check-issue  an open issue which a check opened (author github-actions, or the label
-#                client-configuration), with no open pull request which closes it
+#                client-configuration), with no open pull request which closes it. Not an
+#                issue with the label preview-line: a preview line of Camunda 8 is work in
+#                progress, and a red night of it is nobody's work (see B3 in OPERATIONS.md)
 #   red-run      the newest run of a workflow on the default branch is red, and it was rerun
 #                already or failed more than two hours ago, so task B1 had its chance; not if
 #                an open issue of a check reports on a run of that workflow, because the
@@ -158,7 +160,7 @@ for repo in $(repos); do
   issues=$(gh_as "$repo" issue list -R "$repo" --state open --limit 100 --json number,url,author,labels \
     --jq '.[] | (.labels | map(.name)) as $labels
           | select(.author.login == "app/github-actions" or ($labels | index("client-configuration")))
-          | select($labels | index("ops-hold") | not)
+          | select($labels | (index("ops-hold") or index("preview-line")) | not)
           | "\(.number) \(.url)"' 2>/dev/null)
   while read -r number url; do
     [ -n "$number" ] || continue
