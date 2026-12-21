@@ -25,6 +25,11 @@ set -uo pipefail
 
 days=${DOC_FOLLOW_UP_DAYS:-7}
 since=$(date -u -d "-$days days" +%FT%TZ)
+# The task starts with the merges from the day it went live, not with a backlog of the weeks
+# before: about 20 pull requests of earlier waves would each cost a worker run, and their
+# documentation was looked after by hand.
+not_before=2026-12-22T00:00:00Z
+[[ "$since" > "$not_before" ]] || since=$not_before
 bot='vanillabp-ops[bot]'
 skip=" vanillabp/operaton-adapter vanillabp/cibseven-adapter vanillabp/business-cockpit-operaton-adapter vanillabp/business-cockpit-cibseven-adapter vanillabp/ops vanillabp/development-workspace vanillabp/skills vanillabp-blueprints/blueprints "
 # What counts as production code, and what is a test although it has a src/ folder: the test
