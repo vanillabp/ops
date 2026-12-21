@@ -36,6 +36,7 @@ fi
 
 body=$(mktemp)
 slack=$(mktemp)
+week_start=$(date -u -d '-7 days' +%FT%TZ)
 
 {
   echo "## Claude subscription"
@@ -97,9 +98,17 @@ slack=$(mktemp)
     | group_by(.repository)[] | "Code scanning: \(length) high or critical alert(s) in \(.[0].repository), see its Security tab"' "$alerts" >> "$slack"
   rm -f "$alerts"
 
+  # Task U: what the products the adapters build on released this week, what reaches its end
+  # of life soon, and which Camunda 8 line should enter or leave the build matrix. The week
+  # is the same seven days the numbers below count.
+  echo "## Upstream releases"
+  echo
+  "$(dirname "$0")/upstream-releases.sh" "$week_start"
+  echo
+
   echo "## The week in numbers"
   echo
-  since=$(date -u -d '-7 days' +%F)
+  since=${week_start%%T*}
   reruns=$(gh_as vanillabp/ops issue list -R vanillabp/ops -l daily-overview -s all --search "created:>=$since" \
     --json number --jq '.[].number' | while read -r n; do
       gh_as vanillabp/ops api "repos/vanillabp/ops/issues/$n/comments" --jq '[.[] | select(.body | startswith("Reran"))] | length'
