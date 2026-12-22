@@ -369,16 +369,16 @@ looks every 30 minutes on working days from 6:20 to 20:50 Vienna time, without A
 starts the workflow "Worker" for the first target it finds. It starts none while a worker
 is busy, so workers run one at a time.
 
-| Kind          | Target                                                                                                                           |
-|---------------|----------------------------------------------------------------------------------------------------------------------------------|
-| `check-issue` | An open issue a check opened (author github-actions, or label `client-configuration`), with no open pull request which closes it |
-| `red-run`     | The newest run of a workflow on the default branch is red, and was rerun already or failed more than two hours ago (B3). Not if an open issue of a check reports on a run of that workflow: its `check-issue` worker has it |
-
-| `minor-update` | A Renovate pull request Renovate does not merge by itself, whose build has finished, not labelled `stop-list`, not in a fork. Once per head commit, so a rebase after a fix brings it back (R3). |
-| `sync-conflict` | A fork's sync pull request from `generated` whose merge into `main` has conflicts, with no open pull request of a branch `sync/...-<sha8>` for the same commit. Once per head of `generated` (B4). |
-| `user-issue`  | An open issue of somebody without write access, opened in the last 14 days, which nobody of the project answered yet (I1 to I3). |
-| `security-alert` | The open Dependabot alerts of severity high or critical of one package, in all repositories (S). |
-| `answer`       | A maintainer answered a worker's question on an issue or pull request, or commented on or reviewed a pull request of a worker, or a pull request a worker waits for is merged or closed. Comes before the others. |
+| Kind             | Target                                                                                                                                                                                                                      |
+|------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `check-issue`    | An open issue a check opened (author github-actions, or label `client-configuration`), with no open pull request which closes it                                                                                            |
+| `red-run`        | The newest run of a workflow on the default branch is red, and was rerun already or failed more than two hours ago (B3). Not if an open issue of a check reports on a run of that workflow: its `check-issue` worker has it |
+| `minor-update`   | A Renovate pull request Renovate does not merge by itself, whose build has finished, not labelled `stop-list`, not in a fork. Once per head commit, so a rebase after a fix brings it back (R3).                            |
+| `sync-conflict`  | A fork's sync pull request from `generated` whose merge into `main` has conflicts, with no open pull request of a branch `sync/...-<sha8>` for the same commit. Once per head of `generated` (B4).                          |
+| `user-issue`     | An open issue of somebody without write access, opened in the last 14 days, which nobody of the project answered yet (I1 to I3).                                                                                            |
+| `security-alert` | The open Dependabot alerts of severity high or critical of one package, in all repositories (S).                                                                                                                            |
+| `doc-follow-up`  | A pull request of a person, merged in the last seven days, which changed production code and has no follow-up comment of the app yet (D). Comes last.                                                                       |
+| `answer`         | A maintainer answered a worker's question on an issue or pull request, or commented on or reviewed a pull request of a worker, or a pull request a worker waits for is merged or closed. Comes before the others.           |
 
 A target goes to a worker at most once in seven days. The label `ops-hold` on an issue keeps
 it away from the workers, for example while the maintainer decides.
@@ -490,7 +490,9 @@ lists:
    until when.
 3. The open security alerts per repository, as numbers with links (task S).
 4. Upstream releases, end-of-life dates and the Camunda 8 build matrix (task U).
-5. The week in numbers: runs rerun after an infrastructure failure, and more as the later
+5. The documentation follow-ups (task D): the pull requests merged in the last seven days
+   which got a follow-up, and those which have none yet.
+6. The week in numbers: runs rerun after an infrastructure failure, and more as the later
    stages add their work.
 
 The new report closes the report of the week before with the comment "Followed by" and a
@@ -584,6 +586,46 @@ with Maven 3.9.16.
 
 After a feature is merged, check whether the wiki, the skills in `vanillabp/skills` and
 the blueprints need the change too. Every story also adapts the blueprints.
+
+**Trigger: a rule on the changed files, not a label.** A label has to be set by a person, at
+the right moment, and the merges that matter here come from interactive sessions where
+nobody thinks of it. The files tell it without anybody's help. `bin/doc-follow-ups.sh` lists
+a pull request when all of these hold:
+
+- it was merged into the default branch in the last seven days;
+- its repository is in `repos.txt`, but is not a fork (the docs of a fork follow the
+  Camunda 7 adapter), not this repository, not `development-workspace`, and not `skills` or
+  the blueprints, where the follow-ups go;
+- its author is a person, not Renovate, Dependabot, github-actions or this app;
+- it has no label `ops-hold`;
+- it changed production code: a file below a `src/` folder which is not a test, or an
+  OpenAPI file below `openapi/`. A pull request which changes only tests, build files, CI or
+  docs changes nothing a user sees.
+
+The rule lets through some pull requests a user sees nothing of, such as a refactoring. The
+worker says so in one line, which costs a short run. A rule which misses a feature costs
+more: nobody notices the gap. A repository without a `src/` folder, such as
+`design-system`, gets no follow-up.
+
+**Worker `doc-follow-up`**, one per pull request, after all other kinds of work. It reads
+the change, searches the wiki of the repository (and of the adapters, for a change of the
+platform), `vanillabp/skills` and the blueprints for the places which describe it, and:
+
+- opens a pull request in `vanillabp/skills` for each change, and adds blueprint changes to
+  one shared pull request from the branch `ops/docs-follow-up`, because a blueprints build
+  takes about an hour and two build slots;
+- lists the wiki pages to change, with the reason and a suggested text, because a GitHub App
+  cannot push to a wiki. The author of the merged pull request gets the comment and changes
+  the pages;
+- or says that nothing has to follow, with the reason.
+
+It ends with one comment on the merged pull request, which carries the hidden line
+`<!-- doc-follow-up -->`. That comment is the only state of task D: the search for work leaves
+a pull request with it alone, and the weekly report lists the pull requests with and without
+one. Nothing else is stored. A worker which ends without the comment is not started again
+for that pull request, because a target goes to a worker once in seven days, and the pull
+request is then out of the window. It stays in the weekly report as "still without a
+follow-up", where a person sees it.
 
 ### C. Clean-up (Script, weekly)
 
@@ -742,7 +784,7 @@ the rollout: update it in the pull request which changes a task.
 | S    | Security alerts: weekly numbers, a worker per high Dependabot alert       | running |
 | U    | Upstream releases and end of life, weekly in the report                   | running |
 | P    | Release preparation                                                       | open    |
-| D    | Documentation follow-up after a feature                                   | open    |
+| D    | Documentation follow-up after a feature                                   | running |
 | C2   | Delete old runs of this repository                                        | running |
 | C    | List stale branches (merged ones are deleted already)                     | open    |
 
@@ -756,4 +798,5 @@ Known gaps:
 - The claude.ai list of sign-ins shows the token of this repository with the location
   "unknown" and no name; it cannot be named there. This README and the variable
   `CLAUDE_TOKEN_VALID_UNTIL` are its record.
-- The wikis stay out of the workers: a GitHub App cannot push to a wiki.
+- The wikis stay out of the workers: a GitHub App cannot push to a wiki. The
+  `doc-follow-up` worker lists the pages for a person instead (task D).

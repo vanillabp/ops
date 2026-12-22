@@ -1,4 +1,4 @@
-# Tasks B3, B4, I1 to I3, S and the issues of checks, see "Workers" in OPERATIONS.md. Started by find-work.yaml
+# Tasks B3, B4, D, I1 to I3, S and the issues of checks, see "Workers" in OPERATIONS.md. Started by find-work.yaml
 # for one target at a time; a person can start it by hand too. Claude (Opus) works in a
 # checkout of vanillabp/development-workspace with the target repository inside it.
 name: Worker
@@ -8,18 +8,18 @@ on:
   workflow_dispatch:
     inputs:
       kind:
-        description: check-issue, red-run, answer, minor-update, sync-conflict, user-issue or security-alert
+        description: check-issue, red-run, answer, minor-update, sync-conflict, user-issue, security-alert or doc-follow-up
         required: true
         type: choice
-        options: [check-issue, red-run, answer, minor-update, sync-conflict, user-issue, security-alert]
+        options: [check-issue, red-run, answer, minor-update, sync-conflict, user-issue, security-alert, doc-follow-up]
       repository:
         description: owner/name of the repository
         required: true
       target:
-        description: the issue number, the number of a security alert, the workflow id of the red run, <number>@<comment id> of an answer, or <number>@<head sha> of an update or a sync with conflicts
+        description: the issue number, the number of a merged pull request, the number of a security alert, the workflow id of the red run, <number>@<comment id> of an answer, or <number>@<head sha> of an update or a sync with conflicts
         required: true
       url:
-        description: the link of the issue, of the red run, or of the answer
+        description: the link of the issue, of the pull request, of the red run, or of the answer
         required: true
 
 concurrency:

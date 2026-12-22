@@ -106,6 +106,31 @@ week_start=$(date -u -d '-7 days' +%FT%TZ)
   "$(dirname "$0")/upstream-releases.sh" "$week_start"
   echo
 
+  # Task D: the comment of the doc-follow-up worker on a merged pull request is the only record,
+  # so the report reads it again instead of keeping a list of its own.
+  follow_ups=$(mktemp)
+  "$(dirname "$0")/doc-follow-ups.sh" > "$follow_ups"
+  echo "## Documentation follow-up"
+  echo
+  echo "Pull requests of people merged in the last seven days which changed production code."
+  echo
+  echo "Followed up:"
+  echo
+  jq -r -s '[.[] | select((.unreadable | not) and .follow_up != null)] | sort_by(.repository, .number)[]
+    | "- [\(.repository)#\(.number)](\(.url)) \(.title): [follow-up](\(.follow_up))"' "$follow_ups" | grep . || echo "- none"
+  echo
+  echo "Still without a follow-up:"
+  echo
+  jq -r -s '[.[] | select((.unreadable | not) and .follow_up == null)] | sort_by(.repository, .number)[]
+    | "- [\(.repository)#\(.number)](\(.url)) \(.title)"' "$follow_ups" | grep . || echo "- none"
+  unread=$(jq -r -s '[.[] | select(.unreadable) | .repository] | unique | join(", ")' "$follow_ups")
+  if [ -n "$unread" ]; then
+    echo
+    echo "- Could not be read: $unread"
+  fi
+  echo
+  rm -f "$follow_ups"
+
   echo "## The week in numbers"
   echo
   since=${week_start%%T*}
