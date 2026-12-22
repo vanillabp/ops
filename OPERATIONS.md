@@ -489,9 +489,10 @@ lists:
 2. Every stop list entry without a review date, with the question whether it stays and
    until when.
 3. The open security alerts per repository, as numbers with links (task S).
-4. The documentation follow-ups (task D): the pull requests merged in the last seven days
+4. Upstream releases, end-of-life dates and the Camunda 8 build matrix (task U).
+5. The documentation follow-ups (task D): the pull requests merged in the last seven days
    which got a follow-up, and those which have none yet.
-5. The week in numbers: runs rerun after an infrastructure failure, and more as the later
+6. The week in numbers: runs rerun after an infrastructure failure, and more as the later
    stages add their work.
 
 The new report closes the report of the week before with the comment "Followed by" and a
@@ -552,6 +553,28 @@ dismisses an alert.
 
 Watch new releases and end-of-life dates of Camunda 7 and 8, Operaton, CIB seven, Spring
 Boot and Quarkus. Report when a Camunda 8 line should enter or leave the build matrix.
+
+`bin/upstream-releases.sh` writes the section "Upstream releases" of the weekly report (task
+W). It needs no AI. It lists:
+
+- **New releases** of the week of the report: the GitHub releases of camunda/camunda,
+  operaton/operaton, cibseven/cibseven, spring-projects/spring-boot and quarkusio/quarkus,
+  without drafts, pre-releases and milestones. The Community Edition of Camunda 7 has ended
+  and camunda/camunda-bpm-platform is archived; the releases of the Enterprise Edition are not
+  public, and the report says so.
+- **End of life in the next 90 days**: Spring Boot and Quarkus from endoflife.date, Camunda 8
+  from the "scheduled end of maintenance" of each minor on Camunda's release overview page.
+  endoflife.date has no Camunda product. Camunda 7, Operaton and CIB seven publish no dates a
+  script can read, and the report says so.
+- **The Camunda 8 build matrix** of camunda8-adapter and business-cockpit-camunda8-adapter,
+  read from the `line-*` profiles of their `pom.xml`. A new GA minor newer than every line
+  should enter, and so should the next minor as the preview line once Camunda publishes its
+  first alpha. A line should leave when Camunda's maintenance of its minor ends, and the
+  report warns 90 days before. A preview line whose minor went GA should stop being the
+  preview line. This follows "How long a line lives" in the README of camunda8-adapter.
+
+The report only names what should change; a maintainer or a worker makes the change. A source
+which cannot be read shows up as "could not be read", never as "nothing new".
 
 ### P. Release preparation (Claude, Human)
 
@@ -759,7 +782,7 @@ the rollout: update it in the pull request which changes a task.
 | K    | Step 3, watching this repository's workflows from a busier repository     | open    |
 | I    | Issues of users: first answer, fix or story (I4 and discussions open)     | running |
 | S    | Security alerts: weekly numbers, a worker per high Dependabot alert       | running |
-| U    | Upstream releases and end of life                                         | open    |
+| U    | Upstream releases and end of life, weekly in the report                   | running |
 | P    | Release preparation                                                       | open    |
 | D    | Documentation follow-up after a feature                                   | running |
 | C2   | Delete old runs of this repository                                        | running |

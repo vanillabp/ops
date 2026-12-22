@@ -51,7 +51,17 @@ answered_since() {
     'any(.[]; (.displayTitle | startswith($prefix)) and .createdAt > $time)' <<< "${recent_runs:-[]}" >/dev/null
 }
 
+# paused <kind>: is that kind of worker paused in paused-workers.txt? A maintainer pauses a kind
+# while people do the same work by hand, for example a wave of stories on the security alerts,
+# so a worker and a person do not raise the same version twice.
+paused() {
+  grep -v '^#' "$ops_root/paused-workers.txt" 2>/dev/null | grep -qxF "$1"
+}
+
 start() {
+  if paused "$1"; then
+    return 0
+  fi
   if [ -n "${DRY_RUN:-}" ]; then
     summary "Would start a worker: $1 $2 $3 ($4)"
     exit 0
