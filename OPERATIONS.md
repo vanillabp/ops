@@ -369,16 +369,17 @@ looks every 30 minutes on working days from 6:20 to 20:50 Vienna time, without A
 starts the workflow "Worker" for the first target it finds. It starts none while a worker
 is busy, so workers run one at a time.
 
-| Kind             | Target                                                                                                                                                                                                                      |
-|------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `check-issue`    | An open issue a check opened (author github-actions, or label `client-configuration`), with no open pull request which closes it                                                                                            |
-| `red-run`        | The newest run of a workflow on the default branch is red, and was rerun already or failed more than two hours ago (B3). Not if an open issue of a check reports on a run of that workflow: its `check-issue` worker has it |
-| `minor-update`   | A Renovate pull request Renovate does not merge by itself, whose build has finished, not labelled `stop-list`, not in a fork. Once per head commit, so a rebase after a fix brings it back (R3).                            |
-| `sync-conflict`  | A fork's sync pull request from `generated` whose merge into `main` has conflicts, with no open pull request of a branch `sync/...-<sha8>` for the same commit. Once per head of `generated` (B4).                          |
-| `user-issue`     | An open issue of somebody without write access, opened in the last 14 days, which nobody of the project answered yet (I1 to I3).                                                                                            |
-| `security-alert` | The open Dependabot alerts of severity high or critical of one package, in all repositories (S).                                                                                                                            |
-| `doc-follow-up`  | A pull request of a person, merged in the last seven days, which changed production code and has no follow-up comment of the app yet (D). Comes last.                                                                       |
-| `answer`         | A maintainer answered a worker's question on an issue or pull request, or commented on or reviewed a pull request of a worker, or a pull request a worker waits for is merged or closed. Comes before the others.           |
+| Kind                  | Target                                                                                                                                                                                                                      |
+|-----------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `check-issue`         | An open issue a check opened (author github-actions, or label `client-configuration`), with no open pull request which closes it                                                                                            |
+| `red-run`             | The newest run of a workflow on the default branch is red, and was rerun already or failed more than two hours ago (B3). Not if an open issue of a check reports on a run of that workflow: its `check-issue` worker has it |
+| `minor-update`        | A Renovate pull request Renovate does not merge by itself, whose build has finished, not labelled `stop-list`, not in a fork. Once per head commit, so a rebase after a fix brings it back (R3).                            |
+| `sync-conflict`       | A fork's sync pull request from `generated` whose merge into `main` has conflicts, with no open pull request of a branch `sync/...-<sha8>` for the same commit. Once per head of `generated` (B4).                          |
+| `user-issue`          | An open issue of somebody without write access, opened in the last 14 days, which nobody of the project answered yet (I1 to I3).                                                                                            |
+| `security-alert`      | The open Dependabot alerts of severity high or critical of one package, in all repositories (S).                                                                                                                            |
+| `doc-follow-up`       | A pull request of a person, merged in the last seven days, which changed production code and has no follow-up comment of the app yet (D). Comes last.                                                                       |
+| `release-preparation` | A release plan: an issue `Release <train>` of a maintainer in this repository. Started by hand only, never by the search for work (P).                                                                                      |
+| `answer`              | A maintainer answered a worker's question on an issue or pull request, or commented on or reviewed a pull request of a worker, or a pull request a worker waits for is merged or closed. Comes before the others.           |
 
 A target goes to a worker at most once in seven days. The label `ops-hold` on an issue keeps
 it away from the workers, for example while the maintainer decides.
@@ -578,9 +579,37 @@ which cannot be read shows up as "could not be read", never as "nothing new".
 
 ### P. Release preparation (Claude, Human)
 
-When a release is planned: raise versions, write release notes, align the wiki and
-READMEs, update the blueprint index. The deployment to Maven Central is done by a human
-with Maven 3.9.16.
+The steps of a release, from the plan to the blueprints on the released versions, are in
+"How to release" in the README of
+[`vanillabp/maven-release-parent`](https://github.com/vanillabp/maven-release-parent#how-to-release).
+That section says which steps are a maintainer's and which are the worker's. This section
+says what the worker does in its steps.
+
+A maintainer opens an issue `Release <train>` in this repository and starts the worker
+`release-preparation` for it by hand. The search for work never starts it. The worker takes
+the issue only if its author has write access. It follows
+`prompts/worker-release-preparation.md`:
+
+1. For each repository in the order of the trains: the last release, the commits since,
+   whether a release is needed, the version and the slot in the train, and whether the
+   workflows the release checks (`commit-is-green`) are green on the head of `main`.
+2. The deployments left on Maven Central this month: each successful `release-train.yaml`
+   run without `dry_run` and each `Release 🚀` run without a train counts as one.
+3. A draft of the release notes per repository, from the merged pull requests since the last
+   tag, for the maintainer to put on top of the generated notes of the draft GitHub release.
+4. Pull requests for the pages which name versions: READMEs, the `compatibility` line of the
+   skills, the blueprint index. The wiki pages which name a version are listed with their
+   new text, because the app cannot push to a wiki.
+5. One comment on the issue with all of this, and the steps left for the maintainer.
+6. When the maintainer answers on the issue that the trains are on Maven Central, the
+   `answer` worker continues the session. It checks the versions on Maven Central and opens
+   the pull requests which move the blueprints and `showcase-vuejs` to the released
+   versions.
+
+The versions themselves are not raised by pull requests: the release workflow raises them on
+its release branch (README of `maven-release-parent`, "Versions in a release"). The worker
+never releases, tags, uploads or publishes, and never starts a release workflow (see "What
+a worker may do").
 
 ### D. Documentation follow-up (Claude)
 
@@ -783,7 +812,7 @@ the rollout: update it in the pull request which changes a task.
 | I    | Issues of users: first answer, fix or story (I4 and discussions open)     | running |
 | S    | Security alerts: weekly numbers, a worker per high Dependabot alert       | running |
 | U    | Upstream releases and end of life, weekly in the report                   | running |
-| P    | Release preparation                                                       | open    |
+| P    | Release preparation, a worker started by hand for a release plan          | running |
 | D    | Documentation follow-up after a feature                                   | running |
 | C2   | Delete old runs of this repository                                        | running |
 | C    | List stale branches (merged ones are deleted already)                     | open    |
