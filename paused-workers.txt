@@ -1,0 +1,7 @@
+# Kinds of worker which bin/find-work.sh does not start, one per line. A maintainer pauses a kind
+# while people do that work by hand, and removes the line when they are done. The search for work
+# goes on to the next kind as if the target were not there.
+#
+# security-alert: paused from 2026-12-21 while the stories of Wave H move every repository to
+# Spring Boot 4.2 and close its security alerts.
+security-alert
