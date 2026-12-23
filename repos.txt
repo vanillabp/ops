@@ -22,5 +22,10 @@ vanillabp/process-engine-api-adapter
 vanillabp/renovate-config
 vanillabp/business-cockpit-module-kit
 vanillabp-blueprints/blueprints
+# The showcases show what the skills create. Their code is not built in CI, so green checks there
+# say nothing about it. Before Renovate gets a configuration there, they need a build, because
+# workers merge its updates on green checks.
+vanillabp-blueprints/showcase-vuejs
+vanillabp-blueprints/showcase-react
 vanillabp/ops
 Phactum/mongodb-changesets
