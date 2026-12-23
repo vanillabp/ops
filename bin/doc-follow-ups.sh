@@ -6,8 +6,9 @@
 # A pull request is in scope if all of these hold:
 # - it was merged into the default branch in the last DOC_FOLLOW_UP_DAYS days (7 by default),
 # - its repository is in repos.txt, but is not a fork (the docs of a fork follow the Camunda 7
-#   adapter), not vanillabp/ops, not development-workspace, and not one of the places a
-#   follow-up goes to (vanillabp/skills, the blueprints),
+#   adapter), not vanillabp/ops, not development-workspace, not one of the places a
+#   follow-up goes to (vanillabp/skills, the blueprints), and not one of the showcases, whose
+#   code the skills create, so a change there has nothing the docs have to follow,
 # - its author is a person, not a bot (Renovate, Dependabot, github-actions, this app),
 # - it has no label ops-hold,
 # - it changed production code: a file below a src/ folder which is not a test, or an OpenAPI
@@ -31,7 +32,7 @@ since=$(date -u -d "-$days days" +%FT%TZ)
 not_before=2026-12-22T00:00:00Z
 [[ "$since" > "$not_before" ]] || since=$not_before
 bot='vanillabp-ops[bot]'
-skip=" vanillabp/operaton-adapter vanillabp/cibseven-adapter vanillabp/business-cockpit-operaton-adapter vanillabp/business-cockpit-cibseven-adapter vanillabp/ops vanillabp/development-workspace vanillabp/skills vanillabp-blueprints/blueprints "
+skip=" vanillabp/operaton-adapter vanillabp/cibseven-adapter vanillabp/business-cockpit-operaton-adapter vanillabp/business-cockpit-cibseven-adapter vanillabp/ops vanillabp/development-workspace vanillabp/skills vanillabp-blueprints/blueprints vanillabp-blueprints/showcase-vuejs vanillabp-blueprints/showcase-react "
 # What counts as production code, and what is a test although it has a src/ folder: the test
 # sources of a Maven module, a test project at the top (like test/angular-cockpit/src in the
 # module kit), and the test files of a JavaScript package. Not any folder named test, because a

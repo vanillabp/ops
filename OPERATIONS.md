@@ -623,8 +623,8 @@ a pull request when all of these hold:
 
 - it was merged into the default branch in the last seven days;
 - its repository is in `repos.txt`, but is not a fork (the docs of a fork follow the
-  Camunda 7 adapter), not this repository, not `development-workspace`, and not `skills` or
-  the blueprints, where the follow-ups go;
+  Camunda 7 adapter), not this repository, not `development-workspace`, not `skills` or
+  the blueprints, where the follow-ups go, and not a showcase, whose code the skills create;
 - its author is a person, not Renovate, Dependabot, github-actions or this app;
 - it has no label `ops-hold`;
 - it changed production code: a file below a `src/` folder which is not a test, or an
