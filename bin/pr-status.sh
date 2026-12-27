@@ -36,6 +36,11 @@ else
   when="$(TZ=Europe/Vienna date -d tomorrow +%A) from 6:20 Vienna time"
 fi
 
+# next_run <kind>: when a worker of that kind can start, or that a maintainer paused the kind
+next_run() {
+  if paused "$1"; then echo "once a maintainer takes $1 out of paused-workers.txt"; else echo "$when"; fi
+}
+
 # Without the list of worker runs nothing counts as taken: the status then says a worker will
 # take it, which the search for work checks again anyway.
 taken=$(recent_worker_runs 2>/dev/null | jq -R . | jq -s -c .)
@@ -82,7 +87,7 @@ done
 rm -f "$out/.error"
 
 jq -s -c --slurpfile board "$out/board-items.json" --slurpfile approvals <(jq -s . "$out/runs-waiting-for-approval.jsonl") \
-  --argjson taken "$taken" --arg when "$when" --arg quiet_since "$quiet_since" --arg day_ago "$day_ago" \
+  --argjson taken "$taken" --arg when_update "$(next_run minor-update)" --arg when_sync "$(next_run sync-conflict)" --arg quiet_since "$quiet_since" --arg day_ago "$day_ago" \
   "$pr_conditions"'
 def ops($path): "https://github.com/vanillabp/ops/blob/main/" + $path;
 def playbook($name; $anchor): {name: $name, url: ops("OPERATIONS.md#" + $anchor)};
@@ -141,7 +146,7 @@ $board[0] as $items | $approvals[0] as $waiting | . as $all
          | if $fix then status("Waits for a fix"; "the R3 worker waits for \($fix) to be merged"; r3)
            else human("Decide on the update"; "the R3 worker checked it and left it to a maintainer, see its comment"; r3) end
        elif minor_update_for_worker then
-         status("Waits for the R3 worker"; if checks_red then "red; the R3 worker finds what our code needs, \($when)" else "a minor or major update; the R3 worker checks it, \($when)" end; r3)
+         status("Waits for the R3 worker"; if checks_red then "red; the R3 worker finds what our code needs, \($when_update)" else "a minor or major update; the R3 worker checks it, \($when_update)" end; r3)
        else gap("a minor or major update the R3 worker does not take"; r3) end
      else gap("the text of Renovate says nothing about automerge"; r2) end
 
@@ -158,7 +163,7 @@ $board[0] as $items | $approvals[0] as $waiting | . as $all
          | if $solution then status("Fork sync"; "its conflicts are solved in #\($solution.number); merging that one merges this one too"; b4)
            elif is_taken("Worker sync-conflict \(.repository)#\(.number)@\(.headRefOid)") then
              human("Solve the conflicts"; "the sync-conflict worker could not solve the conflicts, see its comment"; b4)
-           else status("Fork sync"; "a sync with conflicts; the sync-conflict worker solves them, \($when)"; b4) end
+           else status("Fork sync"; "a sync with conflicts; the sync-conflict worker solves them, \($when_sync)"; b4) end
        else gap("a sync from generated without conflicts"; b4) end
      elif .headRefName | startswith("sync/") then
        if ((.body // "") | contains("had no conflicts") and contains("**success**")) then

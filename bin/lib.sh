@@ -229,6 +229,13 @@ def left_by_renovate($day_ago): by_renovate and (.isDraft | not) and .createdAt 
   and .mergeStateStatus == "CLEAN" and checks_green;
 '
 
+# paused <kind>: is that kind of worker paused in paused-workers.txt? A maintainer pauses a kind
+# while people do the same work by hand, for example a wave of stories on the security alerts,
+# so a worker and a person do not raise the same version twice.
+paused() {
+  grep -v '^#' "$ops_root/paused-workers.txt" 2>/dev/null | grep -qxF "$1"
+}
+
 # recent_worker_runs: prints the titles of the runs of the workflow "Worker" of the last seven
 # days, such as "Worker minor-update vanillabp/camunda8-adapter#375@1a2b3c4". A target is given
 # to a worker at most once in seven days, so these say what was taken.
