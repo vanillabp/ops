@@ -203,6 +203,47 @@ reported_workflows() {
   echo "[${ids%,}]"
 }
 
+# Conditions on a pull request, as jq functions over one entry of `gh pr list --json ...`. The
+# workers (find-work.sh, merge-left-updates.sh) and the status of every pull request in the daily
+# overview (pr-status.sh) use the same ones, so the overview cannot promise a path which the
+# workers do not take. Put it in front of the filter: --jq "$pr_conditions .[] | select(...)".
+# A running check run has the conclusion "", never null, so `.conclusion // .state` of a running
+# check is "" and does not read as green.
+pr_conditions='
+def label_names: [.labels[].name];
+def has_label($name): label_names | index($name) != null;
+def by_renovate: .author.login == "app/renovate";
+def renovate_merges_it: .body | test("Automerge\\*\\*: Enabled");
+def renovate_leaves_it: .body | contains("**Automerge**: Disabled");
+def has_checks: (.statusCheckRollup | length) > 0;
+def checks_running: [.statusCheckRollup[] | (.status // "COMPLETED") != "COMPLETED" or (.state // "") == "PENDING"] | any;
+def checks_green: has_checks and all(.statusCheckRollup[]; (.conclusion // .state) as $c
+  | $c == "SUCCESS" or $c == "SKIPPED" or $c == "NEUTRAL");
+def checks_red: has_checks and (checks_running | not) and (checks_green | not);
+# task R3: a minor or major update whose build has finished, for a minor-update worker
+def minor_update_for_worker: by_renovate and ((has_label("stop-list") or has_label("ops-hold")) | not)
+  and renovate_leaves_it and has_checks and (checks_running | not);
+# task R2: an update Renovate should have merged by itself, opened before $day_ago
+def left_by_renovate($day_ago): by_renovate and (.isDraft | not) and .createdAt < $day_ago
+  and renovate_merges_it and (has_label("stop-list") | not) and (has_label("from-user-issue") | not)
+  and .mergeStateStatus == "CLEAN" and checks_green;
+'
+
+# paused <kind>: is that kind of worker paused in paused-workers.txt? A maintainer pauses a kind
+# while people do the same work by hand, for example a wave of stories on the security alerts,
+# so a worker and a person do not raise the same version twice.
+paused() {
+  grep -v '^#' "$ops_root/paused-workers.txt" 2>/dev/null | grep -qxF "$1"
+}
+
+# recent_worker_runs: prints the titles of the runs of the workflow "Worker" of the last seven
+# days, such as "Worker minor-update vanillabp/camunda8-adapter#375@1a2b3c4". A target is given
+# to a worker at most once in seven days, so these say what was taken.
+recent_worker_runs() {
+  gh_as vanillabp/ops run list -R vanillabp/ops -w worker.yaml -L 200 --json displayTitle,createdAt \
+    --jq ".[] | select(.createdAt > \"$(date -u -d '-7 days' +%FT%TZ)\") | .displayTitle"
+}
+
 # active_workflows <owner/repo>: prints the ids of the repository's active workflows as a JSON
 # array. Runs of a deleted or disabled workflow say nothing about the state of a branch.
 active_workflows() {
