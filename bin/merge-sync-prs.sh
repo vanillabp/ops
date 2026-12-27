@@ -55,10 +55,7 @@ FORKS=(
   "vanillabp/business-cockpit-cibseven-adapter|vanillabp/business-cockpit-camunda7-adapter|generated from BC C7 |generated|instance\\.camunda|[Cc]amunda"
 )
 
-# fork_field <repo> <n>: field n (1-based) of the entry of the fork, the search being the rest
-fork_field() {
-  local entry
-  # approve_waiting_runs <repo>: a run of a sync pull request which waits for a maintainer's
+# approve_waiting_runs <repo>: a run of a sync pull request which waits for a maintainer's
 # approval (action_required) is approved. Since the sync workflows open their pull requests with
 # the token of the app, this should not happen any more. It still does when a fork falls back to
 # the workflow token, whose pull requests come from github-actions[bot], which GitHub counts as a
@@ -81,11 +78,10 @@ approve_waiting_runs() {
       done
 }
 
-for entry in "${FORKS[@]}"; do
-  approve_waiting_runs "${entry%%|*}"
-done
-
-for entry in "${FORKS[@]}"; do
+# fork_field <repo> <n>: field n (1-based) of the entry of the fork, the search being the rest
+fork_field() {
+  local entry
+  for entry in "${FORKS[@]}"; do
     [ "${entry%%|*}" = "$1" ] || continue
     if [ "$2" = 5 ]; then
       cut -d'|' -f5- <<< "$entry"
@@ -220,6 +216,10 @@ if [ -n "${CHECK:-}" ]; then
   hold_reasons "$repo" "$number" "$head" 3>&1
   exit 0
 fi
+
+for entry in "${FORKS[@]}"; do
+  approve_waiting_runs "${entry%%|*}"
+done
 
 for entry in "${FORKS[@]}"; do
   repo=${entry%%|*}
