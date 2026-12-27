@@ -1,0 +1,3 @@
+# Kinds of worker which bin/find-work.sh does not start, one per line. A maintainer pauses a kind
+# while people do that work by hand, and removes the line when they are done. The search for work
+# goes on to the next kind as if the target were not there.
