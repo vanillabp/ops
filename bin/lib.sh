@@ -203,6 +203,20 @@ reported_workflows() {
   echo "[${ids%,}]"
 }
 
+# The repositories of the Business Cockpit chain and the versions which bin/chain-raise.sh raises
+# in all of them at once (task R7). The names of the versions are those of check-the-chain.sh in
+# vanillabp/business-cockpit.
+chain_repos="vanillabp/business-cockpit vanillabp/business-cockpit-camunda7-adapter vanillabp/business-cockpit-process-engine-api-adapter vanillabp/business-cockpit-camunda8-adapter vanillabp/business-cockpit-operaton-adapter vanillabp/business-cockpit-cibseven-adapter"
+chain_pins="spring-boot quarkus jacoco"
+
+# is_fork <repo>: does the repository take its code from the Camunda 7 side by a sync?
+is_fork() {
+  case "$1" in
+    vanillabp/operaton-adapter | vanillabp/cibseven-adapter | vanillabp/business-cockpit-operaton-adapter | vanillabp/business-cockpit-cibseven-adapter) return 0 ;;
+  esac
+  return 1
+}
+
 # Conditions on a pull request, as jq functions over one entry of `gh pr list --json ...`. The
 # workers (find-work.sh, merge-left-updates.sh) and the status of every pull request in the daily
 # overview (pr-status.sh) use the same ones, so the overview cannot promise a path which the
@@ -220,12 +234,24 @@ def checks_running: [.statusCheckRollup[] | (.status // "COMPLETED") != "COMPLET
 def checks_green: has_checks and all(.statusCheckRollup[]; (.conclusion // .state) as $c
   | $c == "SUCCESS" or $c == "SKIPPED" or $c == "NEUTRAL");
 def checks_red: has_checks and (checks_running | not) and (checks_green | not);
+# task R7: the versions of the cockpit chain a Renovate pull request raises, from the rows of its
+# table: | [package](...) ... | `from` → `to` | ...
+def chain_updates: [(.body // "") | split("\n")[]
+  | capture("^\\| \\[(?<package>[^\\]]+)\\].*?`[^`]+` → `(?<to>[^`]+)`")
+  | {to: (.to | ltrimstr("v")), pin: (.package
+      | if startswith("org.springframework.boot:") then "spring-boot"
+        elif startswith("io.quarkus:") then "quarkus"
+        elif startswith("org.jacoco:") then "jacoco" else null end)}
+  | select(.pin)] | unique;
+def in_the_chain: (.url // "") | test("^https://github\\.com/vanillabp/business-cockpit(-(camunda7|camunda8|process-engine-api|operaton|cibseven)-adapter)?/pull/");
+def is_chain_update: by_renovate and in_the_chain and (chain_updates | length) > 0;
+def of_a_chain_raise: .author.login == "app/vanillabp-ops" and has_label("chain-raise");
 # task R3: a minor or major update whose build has finished, for a minor-update worker
 def minor_update_for_worker: by_renovate and ((has_label("stop-list") or has_label("ops-hold")) | not)
-  and renovate_leaves_it and has_checks and (checks_running | not);
+  and renovate_leaves_it and has_checks and (checks_running | not) and (is_chain_update | not);
 # task R2: an update Renovate should have merged by itself, opened before $day_ago
 def left_by_renovate($day_ago): by_renovate and (.isDraft | not) and .createdAt < $day_ago
-  and renovate_merges_it and (has_label("stop-list") | not) and (has_label("from-user-issue") | not)
+  and (is_chain_update | not) and renovate_merges_it and (has_label("stop-list") | not) and (has_label("from-user-issue") | not)
   and .mergeStateStatus == "CLEAN" and checks_green;
 '
 

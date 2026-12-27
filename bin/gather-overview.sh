@@ -92,7 +92,7 @@ for repo in $(repos); do
       --jq ".[] | select(.author.login != \"app/renovate\") | (.labels | map(.name)) as \$labels
             | {repository: \"$repo\", number, title, url, author: .author.login, labels: \$labels, createdAt,
                foundIn: ([(.body // \"\") | capture(\"Found in:\\\\*\\\\* *(?<line>[^\\n]+)\")] | .[0].line),
-               fromCheck: (.author.login == \"app/github-actions\" or (\$labels | index(\"client-configuration\") != null))}" \
+               fromCheck: (.author.login == \"app/github-actions\" or (\$labels | (index(\"client-configuration\") // index(\"chain-raise\")) != null))}" \
       >> "$out/issues.jsonl" 2>"$out/.error" || unreadable "$repo" issues
   fi
 

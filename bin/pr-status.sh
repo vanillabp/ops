@@ -41,6 +41,11 @@ next_run() {
   if paused "$1"; then echo "once a maintainer takes $1 out of paused-workers.txt"; else echo "$when"; fi
 }
 
+# chain_next: the script of the chain raises runs with the search for work, on working days
+chain_next() {
+  if paused chain-raise; then next_run chain-raise; else echo "by a script on working days"; fi
+}
+
 # Without the list of worker runs nothing counts as taken: the status then says a worker will
 # take it, which the search for work checks again anyway.
 taken=$(recent_worker_runs 2>/dev/null | jq -R . | jq -s -c .)
@@ -87,13 +92,14 @@ done
 rm -f "$out/.error"
 
 jq -s -c --slurpfile board "$out/board-items.json" --slurpfile approvals <(jq -s . "$out/runs-waiting-for-approval.jsonl") \
-  --argjson taken "$taken" --arg when_update "$(next_run minor-update)" --arg when_sync "$(next_run sync-conflict)" --arg quiet_since "$quiet_since" --arg day_ago "$day_ago" \
+  --argjson taken "$taken" --arg when_update "$(next_run minor-update)" --arg when_sync "$(next_run sync-conflict)" --arg when_chain "$(chain_next)" --arg when_chain_worker "$(next_run chain-raise)" --arg quiet_since "$quiet_since" --arg day_ago "$day_ago" \
   "$pr_conditions"'
 def ops($path): "https://github.com/vanillabp/ops/blob/main/" + $path;
 def playbook($name; $anchor): {name: $name, url: ops("OPERATIONS.md#" + $anchor)};
 def r2: playbook("R2"; "r2-what-renovate-merges-by-itself-script");
 def r3: playbook("R3"; "r3-minor-and-major-updates-claude");
 def r4: playbook("R4"; "r4-red-pull-requests-claude");
+def r7: playbook("R7"; "r7-one-version-in-all-repositories-of-the-cockpit-chain-script-claude-for-a-red-build");
 def b4: playbook("B4"; "b4-fork-syncs-script-claude-for-conflicts");
 def workers: playbook("Workers"; "workers");
 def task_o: playbook("O"; "o-daily-overview-claude");
@@ -130,6 +136,8 @@ $board[0] as $items | $approvals[0] as $waiting | . as $all
               if .stopEntry != null and .stopEntry != "" then "entry \(.stopEntry)" else "indirect case, see the comment on the pull request" end;
               {name: "STOP-LIST.md", url: ops("STOP-LIST.md")})
      elif has_label("ops-hold") then human("Decide"; "held back with the label ops-hold until a maintainer decides"; workers)
+     elif is_chain_update then
+       status("Part of a chain raise"; "raised in all repositories of the cockpit chain at once, \($when_chain); Renovate closes this one afterwards"; r7)
      elif .fork then status("Comes with the sync"; "a fork takes its updates only by the sync from the Camunda 7 side"; r4)
      elif renovate_merges_it then
        if left_by_renovate($day_ago) then status("Renovate merges it"; "Renovate left it for a day; R2 merges it at its next run, hourly on working days"; r2)
@@ -152,6 +160,10 @@ $board[0] as $items | $approvals[0] as $waiting | . as $all
 
    elif .author.login == "app/vanillabp-ops" or .author.login == "app/github-actions" then
      if has_label("ops-hold") then human("Decide"; "held back with the label ops-hold until a maintainer decides"; workers)
+     elif of_a_chain_raise then
+       if checks_red and is_taken("Worker chain-raise \(.repository)#\(.number)@\(.headRefOid[0:7])") then
+         human("Look at the red raise"; "the chain-raise worker could not make it green, see its comment"; r7)
+       else status("Part of a chain raise"; if checks_red then "red; a chain-raise worker fixes it, \($when_chain_worker)" else "merged together with the pull requests of the other repositories" end; r7) end
      elif .repository == "vanillabp/business-cockpit-camunda8-adapter" and ((.body // "") | contains("<!-- client-api-read -->")) then
        human("Read the client report"; "a client report has to be read before merging (decision 33)";
              {name: "decision 33", url: "https://github.com/vanillabp/business-cockpit-camunda8-adapter/blob/main/DECISIONS.md#33-a-client-change-is-read-here-too-and-a-merged-pull-request-records-it"})
@@ -198,7 +210,7 @@ rm -f "$all"
 jq -s -r --slurpfile unreadable <(jq -s '[.[] | select(.list == "pull-requests")]' "$out/unreadable.jsonl") \
   --argjson board_items "$(jq length "$out/board-items.json")" '
 def order: ["Waits for a maintainer", "No rule applies", "Story", "In development", "Checks running",
-            "Waits for the R3 worker", "Waits for a fix", "Renovate merges it", "Fork sync",
+            "Part of a chain raise", "Waits for the R3 worker", "Waits for a fix", "Renovate merges it", "Fork sync",
             "Comes with the sync", "Draft", "Held back by the stop list"] as $o
   | (.group | if startswith("Story: ") then "Story" else . end) as $g | ($o | index($g)) // 99;
 def cell: gsub("\\|"; "\\|");

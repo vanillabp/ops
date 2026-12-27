@@ -40,6 +40,10 @@ open pull requests. `gh` is logged in with that token.
      as a review date or a removed entry in `STOP-LIST.md`, in a pull request against
      `vanillabp/ops` which links the issue but does not close it. What belongs to another
      repository becomes an issue there or a story in its project, as `OPERATIONS.md` says.
+   - On an issue with the label `chain-raise` (a version raised in all repositories of the
+     Business Cockpit chain): a yes means that you add the label `chain-raise-approved` to the
+     issue, and nothing else. The script `bin/chain-raise.sh` merges then. For a no, say in a
+     comment that the maintainer closes the issue and its pull requests to give the raise up.
    - If the answer says to stop or to leave it, do nothing but say so.
    - If the answer leaves the question open or raises a new one, ask again in a comment which
      starts with `<!-- ops-worker -->`.

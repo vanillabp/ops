@@ -38,6 +38,17 @@ jobs:
           private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
           owner: Phactum
           repositories: mongodb-changesets
+      # Task R7: one version raised in all repositories of the Business Cockpit chain. A failure
+      # here must not keep the workers from their work.
+      - name: Take the raises of the cockpit chain one step further
+        continue-on-error: true
+        env:
+          GH_TOKEN_VANILLABP: ${{ steps.vanillabp.outputs.token }}
+          GH_TOKEN_BLUEPRINTS: ${{ steps.blueprints.outputs.token }}
+          GH_TOKEN_PHACTUM: ${{ steps.phactum.outputs.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL_ID: ${{ vars.SLACK_CHANNEL_ID }}
+        run: bin/chain-raise.sh
       - name: Start at most one worker
         env:
           GH_TOKEN_VANILLABP: ${{ steps.vanillabp.outputs.token }}
