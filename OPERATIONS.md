@@ -634,7 +634,9 @@ W). It needs no AI. It lists:
 - **End of life in the next 90 days**: Spring Boot and Quarkus from endoflife.date, Camunda 8
   from the "scheduled end of maintenance" of each minor on Camunda's release overview page.
   endoflife.date has no Camunda product. Camunda 7, Operaton and CIB seven publish no dates a
-  script can read, and the report says so.
+  script can read, and the report says so. Quarkus supports a minor which is no LTS until the
+  next minor is released, and endoflife.date holds only an estimate for that day. So the
+  report states this rule for the newest minor and gives dates for LTS minors only.
 - **The Camunda 8 build matrix** of camunda8-adapter and business-cockpit-camunda8-adapter,
   read from the `line-*` profiles of their `pom.xml`. A new GA minor newer than every line
   should enter, and so should the next minor as the preview line once Camunda publishes its

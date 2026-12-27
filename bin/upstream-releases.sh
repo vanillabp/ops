@@ -102,15 +102,25 @@ camunda8_ends > "$work/camunda8" || camunda8_ok=false
 
 echo "End of life in the next 90 days (until $horizon):"
 echo
-# endoflife_soon <name> <product>: the cycles whose end of life falls into the next 90 days.
+# endoflife_soon <name> <product> [lts-only]: the cycles whose end of life falls into the next
+# 90 days.
 # 'eol' is the end of the free support; a date in 'extendedSupport' is paid support and does
 # not count. 'eol' can also be true or false instead of a date, and then says nothing about
 # when.
+# With lts-only, only the dates of LTS cycles count. This is for Quarkus: a minor which is no
+# LTS is supported until the next minor is released, and until then endoflife.date fills in an
+# estimate, which looks like any other date in its API. So the newest cycle is named with that
+# rule instead of the date, also when the estimate has already passed. An older cycle which is
+# no LTS has ended and is left out.
 endoflife_soon() {
   local cycles
   if ! cycles=$(fetch "https://endoflife.date/api/$2.json" 2>/dev/null \
-      | jq -r --arg today "$today" --arg horizon "$horizon" \
-        '.[] | select((.eol | type) == "string" and .eol >= $today and .eol <= $horizon) | "\(.cycle) on \(.eol)"'); then
+      | jq -r --arg today "$today" --arg horizon "$horizon" --arg mode "${3:-}" \
+        '(max_by(.releaseDate) | select($mode == "lts-only" and .lts == false)
+            | "\(.cycle) (no LTS) when the next minor is released"),
+         (.[] | select($mode != "lts-only" or .lts != false)
+            | select((.eol | type) == "string" and .eol >= $today and .eol <= $horizon)
+            | "\(.cycle) on \(.eol)")'); then
     echo "- $1 ([endoflife.date](https://endoflife.date/$2)): could not be read."
     return
   fi
@@ -129,7 +139,7 @@ else
   echo "- Camunda 8 (Camunda's $camunda8_overview): could not be read."
 fi
 endoflife_soon "Spring Boot" spring-boot
-endoflife_soon Quarkus quarkus-framework
+endoflife_soon Quarkus quarkus-framework lts-only
 echo "- Camunda 7, Operaton and CIB seven publish no end-of-life dates a script can read. Check their pages by hand when a release of ours is planned."
 echo
 
