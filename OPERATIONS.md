@@ -187,6 +187,45 @@ what was found.
   the previous one, found by its merge commit.
 - The head branch is deleted after the merge.
 
+### R7. One version in all repositories of the cockpit chain (Script, Claude for a red build)
+
+The six repositories of the Business Cockpit chain have to name the same Spring Boot, Quarkus
+and JaCoCo, because their artifacts end up in one application. Renovate raises them in each
+repository on its own, so one repository moves first and the chain check of business-cockpit
+is red until the last one has followed. So these versions are raised in all repositories at
+once (`bin/chain-raise.sh`, before each search for work):
+
+1. The first Renovate pull request which raises one of them in one of the six repositories
+   starts a raise: an issue in business-cockpit with the label `chain-raise`. Its first line
+   is `<!-- chain-raise: <pin> <target version> -->`. The chain check reads it and does not
+   count a difference which the raise covers, for seven days at most.
+2. The script opens a pull request in each repository which is not a fork. Where a repository
+   names the version is read from `bin/check-the-chain.sh` in business-cockpit, so there is one
+   list only. Every other POM of the repository in which the same property has the old version is
+   changed too, for example the one of a coverage report.
+3. A pull request which stays red for an hour goes to a `chain-raise` worker, which adds what
+   the new version needs to the same branch.
+4. When all pull requests are green, they are merged one after the other. A patch which
+   changes only POMs needs no question. For everything else the script asks on the issue and
+   in Slack, and waits for the label `chain-raise-approved`. The yes counts for the commits it
+   was given for; a new commit is a new question. The daily overview names each merge, and what
+   the pull request added beside the version.
+5. The forks get the version with their nightly sync (B4). When all six repositories have it,
+   the issue is closed. The pull requests of Renovate close themselves.
+
+A patch goes first. If Renovate offers a patch and a minor, the patch is raised before the minor.
+If a patch arrives while the raise of a minor is open, it gets a raise of its own and the minor
+waits, unless a maintainer has approved the minor or a repository has it already. So two raises
+of one version may be open at the same time. After the patch the script brings main into the pull
+requests of the minor, and asks again because their commits are new.
+
+Each call takes one step for each of the three versions, starts at most one build with it, and
+only while a build slot is free.
+Closing the issue gives a raise up, and the same version is not raised again. No R3 worker and
+no R2 merge takes a Renovate pull request of these versions, and no `check-issue` worker the
+chain check issue while a raise is open. The line `chain-raise` in `paused-workers.txt` stops
+the script and its worker.
+
 ---
 
 ## B. Builds
@@ -374,6 +413,7 @@ is busy, so workers run one at a time.
 | `check-issue`         | An open issue a check opened (author github-actions, or label `client-configuration`), with no open pull request which closes it                                                                                            |
 | `red-run`             | The newest run of a workflow on the default branch is red, and was rerun already or failed more than two hours ago (B3). Not if an open issue of a check reports on a run of that workflow: its `check-issue` worker has it |
 | `minor-update`        | A Renovate pull request Renovate does not merge by itself, whose build has finished, not labelled `stop-list`, not in a fork. Once per head commit, so a rebase after a fix brings it back (R3).                            |
+| `chain-raise`         | A red pull request of a raise of the cockpit chain. Once per head commit (R7).                                                                                                                                              |
 | `sync-conflict`       | A fork's sync pull request from `generated` whose merge into `main` has conflicts, with no open pull request of a branch `sync/...-<sha8>` for the same commit. Once per head of `generated` (B4).                          |
 | `user-issue`          | An open issue of somebody without write access, opened in the last 14 days, which nobody of the project answered yet (I1 to I3).                                                                                            |
 | `security-alert`      | The open Dependabot alerts of severity high or critical of one package, in all repositories (S).                                                                                                                            |
@@ -481,6 +521,7 @@ promise a path the workers do not take. The first status which fits wins:
 | Held back by the stop list | Renovate, label `stop-list`; the entry, or "indirect case"                                                                                                                                                                                                                                                | STOP-LIST.md                        |
 | Comes with the sync        | Renovate in a fork                                                                                                                                                                                                                                                                                        | R4                                  |
 | Checks running             | Renovate or a sync whose checks run; says who takes it next                                                                                                                                                                                                                                               | R2, R3, B4                          |
+| Part of a chain raise      | A Renovate update of Spring Boot, Quarkus or JaCoCo in the cockpit chain, or a pull request of the raise itself; a red one the worker could not fix waits for a maintainer                                                                                                                                | R7                                  |
 | Renovate merges it         | Renovate, "Automerge: Enabled", green: Renovate merges it, or R2 after a day                                                                                                                                                                                                                              | R2                                  |
 | Waits for the R3 worker    | Renovate, a minor or major the R3 worker takes (green or red), and when the next worker can run                                                                                                                                                                                                           | R3                                  |
 | Waits for a fix            | The R3 worker took this commit and waits for its fix to be merged                                                                                                                                                                                                                                         | R3                                  |
@@ -830,6 +871,7 @@ the rollout: update it in the pull request which changes a task.
 | R3   | Worker checks minor updates and merges them                               | running |
 | R4   | Worker fixes red Renovate pull requests by a fix on `main`                | in R3   |
 | R5   | Worker takes Camunda 8 client updates through their steps                 | in R3   |
+| R7   | One version in all repositories of the cockpit chain at once              | running |
 | B2   | Periodic builds of all repositories at night, two slots, in order         | running |
 | R2   | Merge green pull requests Renovate left although it should merge them     | running |
 | L    | A worker which hits the subscription limit stops and notes it             | open    |

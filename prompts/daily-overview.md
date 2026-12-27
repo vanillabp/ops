@@ -45,6 +45,8 @@ is empty too. Keep the order of the sections.
      other line about a pull request in this section.
    - Issues of people (`fromCheck` false) opened in the last 24 hours (`createdAt`). Say
      for each whether a `user-issue` worker answered it (a comment in `previous-overview.json`).
+   - Issues with the label `chain-raise-asks` and without the label `chain-raise-approved`: a
+     version for all repositories of the cockpit chain waits for a yes to its merge.
    - Issues of checks whose `foundIn` names a minor or major update (the second number or
      the first changes). Answering them is part of checking that update (task R3), so one
      which is still open after its update was merged means the check was skipped.
@@ -61,6 +63,8 @@ is empty too. Keep the order of the sections.
      one line each with repository, title and the update from `foundIn`. Say for each
      whether a worker comment in `previous-overview.json` mentions it. Patch updates merge
      themselves, so these issues are expected and a worker takes them.
+   - Issues with the label `chain-raise` which wait for nobody: one line each. A script raises
+     that version in all repositories of the cockpit chain.
    - Issues of people older than 24 hours: only their number per repository.
 5. **Open pull requests.** Write only the line `<!-- pull-requests -->`; the workflow puts
    the table from `pull-requests-table.md` there. It holds every open pull request, grouped

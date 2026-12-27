@@ -7,6 +7,8 @@
 #   minor-update a Renovate pull request Renovate does not merge by itself (a minor or major),
 #                whose build has finished, not held back by the stop list, not in a fork;
 #                once per head commit, so a rebase after a fix brings it back (task R3)
+#   chain-raise  a pull request of a raise of the cockpit chain (chain-raise.sh) whose build is
+#                red for more than an hour, so task B1 had its chance; once per head (task R7)
 #   sync-conflict a fork's sync pull request from 'generated' whose merge into main has
 #                conflicts, with no open pull request of a branch sync/...-<sha8> (task B4)
 #   user-issue   an open issue of somebody without write access, opened in the last 14 days,
@@ -159,13 +161,33 @@ done < <("$(dirname "$0")/security-alerts.sh" dependabot \
          | .[0] | min_by(.number)) as $alert
       | "\($alert.repository) \($alert.number) \($alert.url)"')
 
+# 0e. Red pull requests of a chain raise (task R7). Before the other updates, because the pull
+# requests of the other repositories wait for the red one.
+hour_ago=$(date -u -d '-1 hour' +%FT%TZ)
+for repo in $chain_repos; do
+  prs=$(gh_as "$repo" pr list -R "$repo" --state open --label chain-raise --limit 20 \
+    --json number,url,author,labels,headRefOid,statusCheckRollup \
+    --jq "$pr_conditions"".[] | select(of_a_chain_raise and checks_red)
+      | select([.statusCheckRollup[].completedAt // empty] | max < \"$hour_ago\")
+      | \"\(.number) \(.headRefOid[0:7]) \(.url)\"" 2>/dev/null)
+  while read -r number sha url; do
+    [ -n "$number" ] || continue
+    taken chain-raise "$repo#$number@$sha" && continue
+    start chain-raise "$repo" "$number@$sha" "$url"
+  done <<< "$prs"
+done
+# While a raise is open, the chain check issue has nobody else to wait for
+raise_open=$(gh_as vanillabp/business-cockpit issue list -R vanillabp/business-cockpit --state open --label chain-raise \
+  --json author --jq 'any(.[]; .author.login == "app/vanillabp-ops")' 2>/dev/null)
+
 # 1. Issues which a check opened
 for repo in $(repos); do
   [ "$repo" = vanillabp/ops ] && continue
-  issues=$(gh_as "$repo" issue list -R "$repo" --state open --limit 100 --json number,url,author,labels \
+  issues=$(gh_as "$repo" issue list -R "$repo" --state open --limit 100 --json number,title,url,author,labels \
     --jq '.[] | (.labels | map(.name)) as $labels
           | select(.author.login == "app/github-actions" or ($labels | index("client-configuration")))
           | select($labels | (index("ops-hold") or index("preview-line")) | not)
+          | select(('"${raise_open:-false}"' and (.title | startswith("Chain check:"))) | not)
           | "\(.number) \(.url)"' 2>/dev/null)
   while read -r number url; do
     [ -n "$number" ] || continue
