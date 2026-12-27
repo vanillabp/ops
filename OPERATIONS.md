@@ -201,17 +201,26 @@ once (`bin/chain-raise.sh`, before each search for work):
    count a difference which the raise covers, for seven days at most.
 2. The script opens a pull request in each repository which is not a fork. Where a repository
    names the version is read from `bin/check-the-chain.sh` in business-cockpit, so there is one
-   list only.
+   list only. Every other POM of the repository in which the same property has the old version is
+   changed too, for example the one of a coverage report.
 3. A pull request which stays red for an hour goes to a `chain-raise` worker, which adds what
    the new version needs to the same branch.
 4. When all pull requests are green, they are merged one after the other. A patch which
    changes only POMs needs no question. For everything else the script asks on the issue and
    in Slack, and waits for the label `chain-raise-approved`. The yes counts for the commits it
-   was given for; a new commit is a new question.
+   was given for; a new commit is a new question. The daily overview names each merge, and what
+   the pull request added beside the version.
 5. The forks get the version with their nightly sync (B4). When all six repositories have it,
    the issue is closed. The pull requests of Renovate close themselves.
 
-Each call takes one step and starts at most one build, and only while a build slot is free.
+A patch goes first. If Renovate offers a patch and a minor, the patch is raised before the minor.
+If a patch arrives while the raise of a minor is open, it gets a raise of its own and the minor
+waits, unless a maintainer has approved the minor or a repository has it already. So two raises
+of one version may be open at the same time. After the patch the script brings main into the pull
+requests of the minor, and asks again because their commits are new.
+
+Each call takes one step for each of the three versions, starts at most one build with it, and
+only while a build slot is free.
 Closing the issue gives a raise up, and the same version is not raised again. No R3 worker and
 no R2 merge takes a Renovate pull request of these versions, and no `check-issue` worker the
 chain check issue while a raise is open. The line `chain-raise` in `paused-workers.txt` stops
