@@ -157,7 +157,7 @@ jobs:
 
           $prompt"
           fi
-          claude -p "$prompt" "${resume[@]}" \
+          "$OPS_DIR/bin/run-claude.sh" "$RUNNER_TEMP/claude-limit" -p "$prompt" "${resume[@]}" \
             --model opus \
             --max-turns 250 \
             --permission-mode acceptEdits \
@@ -209,4 +209,5 @@ jobs:
           REPOSITORY: ${{ inputs.repository }}
           URL: ${{ inputs.url }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          LIMIT_FILE: ${{ runner.temp }}/claude-limit
         run: bin/record-worker-result.sh "${{ github.workspace }}/out/result.md"

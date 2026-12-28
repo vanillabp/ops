@@ -59,7 +59,8 @@ is empty too. Keep the order of the sections.
      lists and the gist of the error, and the note that the overview is incomplete there.
      Leave out the list `pull-requests`: the script lists it already.
 3. **Done by the workers since yesterday.** From the comments in
-   `previous-overview.json`. One line each.
+   `previous-overview.json`. One line each. Leave out a comment with the status `limit`: that
+   worker did nothing.
 4. **Waiting.**
    - Issues of checks (`fromCheck` true) brought by a patch update, or with no `foundIn`:
      one line each with repository, title and the update from `foundIn`. Say for each
@@ -76,7 +77,9 @@ is empty too. Keep the order of the sections.
    workflow puts the table from `boards-table.md` there. Below that, by name and link, the
    `longInProgressOrReview` and `readyWithoutAcceptanceCriteria` items of `boards.json`,
    if any.
-7. **Limits.** One line with the remaining API quota, only if under 20 %.
+7. **Limits.** One line with the remaining API quota, only if under 20 %. If comments in
+   `previous-overview.json` have the status `limit`: one line which says how many workers ended
+   because the limit of the Claude subscription was used up, and until when.
 
 Write no tables yourself, and no emoji. Write both files in plain, full English
 sentences or list items, not in caveman style: people read them.

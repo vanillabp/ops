@@ -34,6 +34,12 @@ if gh_as vanillabp/ops issue list -R vanillabp/ops -l weekly-report -s all --sea
   exit 0
 fi
 
+# The reports still open before this one: the last one tells the state of the runner a week ago
+# (task B5), and they are closed below once the new one exists
+previous=$(gh_as vanillabp/ops issue list -R vanillabp/ops -l weekly-report -s open --json number --jq '.[].number')
+last_report=$(mktemp)
+gh_as vanillabp/ops issue list -R vanillabp/ops -l weekly-report -s all -L 1 --json body --jq '.[0].body // ""' > "$last_report"
+
 body=$(mktemp)
 slack=$(mktemp)
 week_start=$(date -u -d '-7 days' +%FT%TZ)
@@ -106,6 +112,12 @@ week_start=$(date -u -d '-7 days' +%FT%TZ)
   "$(dirname "$0")/upstream-releases.sh" "$week_start"
   echo
 
+  # Task B5: the runner image, the JDK and the actions which set up a build
+  echo "## Changes of the runner"
+  echo
+  "$(dirname "$0")/runner-changes.sh" "$week_start" "$last_report"
+  echo
+
   # Task D: the comment of the doc-follow-up worker on a merged pull request is the only record,
   # so the report reads it again instead of keeping a list of its own.
   follow_ups=$(mktemp)
@@ -131,6 +143,12 @@ week_start=$(date -u -d '-7 days' +%FT%TZ)
   echo
   rm -f "$follow_ups"
 
+  # Task C: the merged branches are deleted already, the rest waits for a yes
+  echo "## Stale branches"
+  echo
+  "$(dirname "$0")/stale-branches.sh"
+  echo
+
   echo "## The week in numbers"
   echo
   since=${week_start%%T*}
@@ -143,8 +161,6 @@ week_start=$(date -u -d '-7 days' +%FT%TZ)
 
 gh_as vanillabp/ops label create weekly-report -R vanillabp/ops --color D4C5F9 \
   --description "The weekly report of the VanillaBP repositories" 2>/dev/null || true
-# The reports still open before this one, closed below once this one exists
-previous=$(gh_as vanillabp/ops issue list -R vanillabp/ops -l weekly-report -s open --json number --jq '.[].number')
 
 url=$(gh_as vanillabp/ops issue create -R vanillabp/ops --title "$title" --label weekly-report --body-file "$body")
 summary "Opened $url"
