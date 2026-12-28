@@ -9,7 +9,8 @@
 #    DECISIONS.pending/ between the commit of the last sync and the one of this sync. A new
 #    decision may need one in the fork, and that takes a person.
 # 2. No Camunda name where the fork's engine is meant. The search of the fork's CONTRIBUTING.md
-#    finds no added line. Each fork has its own search, see FORKS below.
+#    finds no added line. Each fork has its own search, see FORKS below. An import does not
+#    count: the recipe renames it, and one it missed does not compile.
 # 3. The same tests. The build of the pull request runs as many more or fewer tests than the
 #    build of main which it starts from, as the Camunda 7 side runs more or fewer between the
 #    two commits. So the sync brought every test of the Camunda 7 side and lost none of the
@@ -20,7 +21,8 @@
 # A pull request without checks is not green.
 #
 # Where a check finds something, the pull request stays open for a person, and gets one comment
-# which says what was found. The comment names the head, so a new head gets a new comment.
+# which says what was found, with a link to each line. The comment names the head, so a new head
+# gets a new comment.
 #
 # One merge per call and only while a build slot is free, as in merge-left-updates.sh, because
 # the merge starts a main build. Merge commits only: 'generated' has to stay an ancestor of main.
@@ -121,8 +123,27 @@ tests_of() {
   return 0
 }
 
+# added_lines: reads JSON objects with the filename and the patch of a file and prints
+# "<file><tab><line in the new file><tab><text>" for each added line which is no import
+added_lines() {
+  jq -r '"\u0001\(.filename)\n\(.patch)"' \
+    | awk '/^\001/ { file = substr($0, 2); next }
+           /^@@ / { split($3, at, ","); line = substr(at[1], 2) - 1; next }
+           /^-/ || /^\\/ { next }
+           { line++ }
+           /^\+/ && !/^\+import (static )?[A-Za-z0-9_.*]+;/ { print file "\t" line "\t" substr($0, 2) }'
+}
+
+# as_list: the reasons as a markdown list. A line which is indented already is a place which
+# belongs to the reason above it.
+as_list() { sed '/^  /!s/^/- /'; }
+
+# in_short: the reasons in one line, without the places
+in_short() { grep -v '^  ' | tr '\n' ' '; }
+
 # hold_reasons <repo> <number> <head>: prints one line for each reason to leave the pull request
-# to a person, nothing if it may be merged. A line which starts with '?' is a GitHub API which
+# to a person, nothing if it may be merged. An indented line names a place of the reason above
+# it. A line which starts with '?' is a GitHub API which
 # did not answer: that is no finding, and the next call tries again. Prints the Camunda 7
 # commits of the sync on fd 3.
 hold_reasons() {
@@ -162,28 +183,45 @@ hold_reasons() {
   fi
 
   # 2. No Camunda name where the engine of the fork is meant
-  local diff hits
+  local added hits count shown=20 searched blob
   if [ "$where" = upstream ]; then
-    diff=$(gh_as "$upstream" api "repos/$upstream/compare/$old...$new" \
-      --jq '.files[] | select(.filename | test("\\.(java|yaml|properties)$")) | .patch // empty' 2>/dev/null)
+    searched="the [changes of $upstream](https://github.com/$upstream/compare/$old...$new)"
+    blob="https://github.com/$upstream/blob/$new"
+    added=$(gh_as "$upstream" api "repos/$upstream/compare/$old...$new" \
+      --jq '.files[] | select(.filename | test("\\.(java|yaml|properties)$")) | select(.patch) | {filename, patch}' 2>/dev/null \
+      | added_lines)
   else
     # The recipe and the script which wrote the type renames are copied into 'generated' as
     # they were used. They name Camunda on purpose.
-    diff=$(gh_as "$repo" api "repos/$repo/commits/$generated" \
-      --jq '.files[] | select(.filename | test("^(rewrite|bin)/") | not) | .patch // empty' 2>/dev/null)
+    searched="the [new commit of 'generated'](https://github.com/$repo/commit/$generated)"
+    blob="https://github.com/$repo/blob/$generated"
+    added=$(gh_as "$repo" api "repos/$repo/commits/$generated" \
+      --jq '.files[] | select(.filename | test("^(rewrite|bin)/") | not) | select(.patch) | {filename, patch}' 2>/dev/null \
+      | added_lines)
   fi
   # "the Camunda 7 extension" and "the Camunda 7 adapter" name the side the code comes from,
-  # not the engine, as in "decision 22 in the Camunda 7 extension's DECISIONS.md".
-  hits=$(grep -E '^\+' <<< "$diff" | grep -vE '^\+\+\+' \
+  # not the engine, as in "decision 22 in the Camunda 7 extension's DECISIONS.md". The search
+  # reads the text only, not the path of the file, and gives the numbers of the lines in $added.
+  hits=$(cut -f3- <<< "$added" \
     | sed -E 's/Camunda 7 (extension|adapter|side)//g' \
     | if [ "$repo" = vanillabp/business-cockpit-cibseven-adapter ]; then
         sed -E 's#org\.camunda\.bpm\.model\.bpmn\.instance\.camunda#instance.camunda#g; s#org\.camunda\.(bpm|commons|spin)##g; s#camunda\.bpm##g; s#"/camunda##g'
       else
         cat
       fi \
-    | grep -cE "$search")
-  if [ "$hits" -gt 0 ]; then
-    echo "$hits added lines match the search of CONTRIBUTING.md for Camunda names ($where diff)."
+    | grep -nE "$search" | cut -d: -f1)
+  if [ -n "$hits" ]; then
+    count=$(wc -l <<< "$hits")
+    echo "The search for Camunda names, which CONTRIBUTING.md asks for, finds $count added lines. It reads $searched, not the diff of this pull request:"
+    awk -F'\t' -v blob="$blob" -v shown="$shown" '
+      NR == FNR { wanted[$1]; next }
+      FNR in wanted && n++ < shown {
+        file = $1; line = $2; name = file; text = $0
+        sub(/^[^\t]*\t[^\t]*\t[ \t]*/, "", text); gsub(/`/, "\047", text); sub(/.*\//, "", name)
+        if (length(text) > 160) text = substr(text, 1, 160) "..."
+        printf "  - [%s:%s](%s/%s#L%s): `%s`\n", name, line, blob, file, line, text
+      }' <(echo "$hits") <(echo "$added")
+    [ "$count" -gt "$shown" ] && echo "  - and $((count - shown)) more"
   fi
 
   # 3. The same tests. The head merges 'generated' into the commit of main the sync branch
@@ -246,14 +284,14 @@ for entry in "${FORKS[@]}"; do
       continue
     fi
     if [ -n "$reasons" ]; then
-      summary "Left $url to a person: $(tr '\n' ' ' <<< "$reasons")"
+      summary "Left $url to a person: $(in_short <<< "$reasons")"
       [ -n "${DRY_RUN:-}" ] && continue
       {
         echo "vanillabp/ops does not merge this sync by itself. A person has to look at:"
         echo
-        sed 's/^/- /' <<< "$reasons"
+        as_list <<< "$reasons"
         echo
-        echo "The checks are those of CONTRIBUTING.md which this repository lists for a sync."
+        echo "The checks are those of [CONTRIBUTING.md](https://github.com/$repo/blob/main/CONTRIBUTING.md) which this repository lists for a sync."
         echo "Task B4 of vanillabp/ops OPERATIONS.md says which ones run without a person."
         echo
         echo "$marker"

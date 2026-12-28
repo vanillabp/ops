@@ -327,12 +327,12 @@ the label `preview-line`, and the search for work leaves them out.
   `bin/merge-sync-prs.sh`, in the same workflow and on the same timetable as R2. It checks
   what the `CONTRIBUTING.md` of the fork asks a person to check, as far as no judgment is
   needed when nothing is found: the Camunda 7 side changed no decision between the two
-  commits of the sync, the search for Camunda names finds no added line, and the tests move
-  together (the pull request runs as many more or fewer tests than main as the Camunda 7
+  commits of the sync, the search for Camunda names finds no added line apart from imports,
+  which the recipe renames, and the tests move together (the pull request runs as many more or fewer tests than main as the Camunda 7
   side does between its two commits). The pull request must come from the sync workflow, with
   no conflicts and no commit added by hand, and every check must be green. Where a check finds
-  something, the pull request gets one comment per head which says what, and a person takes
-  it from there.
+  something, the pull request gets one comment per head which says what and links each line,
+  and a person takes it from there.
 
 ### B5. Runner and tool drift (Script)
 
