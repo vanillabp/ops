@@ -7,7 +7,7 @@
 #   every 15 minutes (:07 :22 :37 :52)         Rerun infrastructure failures
 #   22:00 to 6:59, every 15 min (:02 :17 ...)  Nightly builds (task B2)
 #   working days 6:20 to 20:50, every 30 min   Find work for a worker
-#   working days 6:45 to 20:45, every hour     Merge updates Renovate left (task R2)
+#   working days 6:45 to 20:45, every 15 min   Merge updates Renovate left (task R2)
 #   every hour at :15                          Weekly report (it decides itself when to write)
 #   3:00                                       Keep the schedules alive
 #   8:00                                       Token reminder (it posts only near the end)
@@ -52,7 +52,9 @@ for _ in $(seq "$minutes"); do
     start find-work.yaml
   fi
 
-  if [ "$day" -le 5 ] && [ "$minute" -eq 45 ] && [ "$hour" -ge 6 ] && [ "$hour" -le 20 ]; then
+  # Often, because each start tries only once whether a build slot is free
+  if [ "$day" -le 5 ] && [ $((minute % 15)) -eq 0 ] \
+      && [ $((hour * 60 + minute)) -ge 405 ] && [ "$hour" -le 20 ]; then
     start merge-left-updates.yaml
   fi
 

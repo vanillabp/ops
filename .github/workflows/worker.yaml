@@ -172,13 +172,37 @@ jobs:
         with:
           directory: ${{ steps.claude.outputs.directory }}
 
+      # A token of the app lives one hour, and a worker may run longer. So the result is recorded
+      # with new ones.
+      - id: vanillabp-now
+        if: always()
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.OPS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
+          owner: vanillabp
+      - id: blueprints-now
+        if: always()
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.OPS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
+          owner: vanillabp-blueprints
+      - id: phactum-now
+        if: always()
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.OPS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.OPS_APP_PRIVATE_KEY }}
+          owner: Phactum
+          repositories: mongodb-changesets
       - name: Record the result
         if: always()
         working-directory: ops
         env:
-          GH_TOKEN_VANILLABP: ${{ steps.vanillabp.outputs.token }}
-          GH_TOKEN_BLUEPRINTS: ${{ steps.blueprints.outputs.token }}
-          GH_TOKEN_PHACTUM: ${{ steps.phactum.outputs.token }}
+          GH_TOKEN_VANILLABP: ${{ steps.vanillabp-now.outputs.token }}
+          GH_TOKEN_BLUEPRINTS: ${{ steps.blueprints-now.outputs.token }}
+          GH_TOKEN_PHACTUM: ${{ steps.phactum-now.outputs.token }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_CHANNEL_ID: ${{ vars.SLACK_CHANNEL_ID }}
           KIND: ${{ inputs.kind }}

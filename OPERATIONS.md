@@ -124,8 +124,9 @@ test libraries and GitHub Actions. The script only catches what Renovate left: a
 request of Renovate whose text says "Automerge: Enabled", opened more than a day ago, not
 labelled `stop-list`, mergeable, and with every check green (none at all is not green), is
 merged with a merge commit (`bin/merge-left-updates.sh`, workflow "Merge updates Renovate
-left", every hour on working days). One merge per call and only while a build slot is free,
-because the merge starts a main build. The merge is noted on the open daily overview.
+left", every 15 minutes on working days). One merge per call and only while a build slot is free,
+because the merge starts a main build. The merge is noted on the open daily overview. The
+same script merges the updates which the worker of R3 approved.
 
 ### R3. Minor and major updates (Claude)
 
@@ -148,8 +149,12 @@ not cover, Spring Boot, Quarkus and the BPMS included:
    which says why users do not need it. The answer goes into the same fix pull request.
 5. Claude writes the assessment into a comment on the pull request.
 6. When nothing is left to change and every check of the newest commit is green, Claude
-   merges, with a merge commit. A breaking change, a new required
-   configuration or a change in behaviour which users would notice goes to a human.
+   approves that commit with a hidden line in its comment
+   (`<!-- ops-worker-merge: <commit> -->`), and `bin/merge-left-updates.sh` merges it with a
+   merge commit once a build slot is free. Claude does not wait for the slot itself: that can
+   take longer than the hour its token lives, and no other worker starts meanwhile. A
+   breaking change, a new required configuration or a change in behaviour which users would
+   notice goes to a human.
 
 The stop list (R1) is checked before all of this.
 
@@ -430,7 +435,13 @@ repository inside it (see "When Claude runs"). It follows the prompt in `prompts
 kind: it opens a pull request, reruns a run once, adds a story, or asks on the issue. It
 never merges, closes or cancels anything, and calls `bin/wait-idle.sh` before every push.
 Its result goes as a comment on the open daily overview issue, and to Slack if a human has
-to act.
+to act. Slack stays quiet if the issue or pull request was closed meanwhile or has the label
+`in-hand`.
+
+Whoever takes something on which waits for a maintainer, a person or an agent who works for
+one, says so with `bin/in-hand.sh <owner/repo>#<number>`. It adds the label `in-hand`. From
+then on neither the daily overview nor Slack asks a maintainer for it. A pull request with
+the label which did not change for three days is named again.
 
 The token of a worker's checkout reaches only its target. When the fix belongs in another
 repository of the three organizations, the worker clones it with `bin/check-out.sh` and
@@ -524,6 +535,8 @@ promise a path the workers do not take. The first status which fits wins:
 | Checks running             | Renovate or a sync whose checks run; says who takes it next                                                                                                                                                                                                                                               | R2, R3, B4                          |
 | Part of a chain raise      | A Renovate update of Spring Boot, Quarkus or JaCoCo in the cockpit chain, or a pull request of the raise itself; a red one the worker could not fix waits for a maintainer                                                                                                                                | R7                                  |
 | Renovate merges it         | Renovate, "Automerge: Enabled", green: Renovate merges it, or R2 after a day                                                                                                                                                                                                                              | R2                                  |
+| In hand                    | It would wait for a maintainer, but has the label `in-hand` and changed in the last three days                                                                                                                                                                                                            | Workers                             |
+| Approved by the R3 worker  | The R3 worker read this commit and found nothing to change; the script of R2 merges it when a build slot is free                                                                                                                                                                                          | R3                                  |
 | Waits for the R3 worker    | Renovate, a minor or major the R3 worker takes (green or red), and when the next worker can run                                                                                                                                                                                                           | R3                                  |
 | Waits for a fix            | The R3 worker took this commit and waits for its fix to be merged                                                                                                                                                                                                                                         | R3                                  |
 | Fork sync                  | A sync which `merge-sync-prs.sh` approves or merges, or whose conflicts a worker solves or has solved                                                                                                                                                                                                     | B4                                  |
@@ -745,6 +758,7 @@ on Vienna time:
 |------------------------------------------------------|-------------------------------|
 | every 15 minutes, at :07, :22, :37 and :52           | Rerun infrastructure failures |
 | working days from 6:20 to 20:50, every 30 minutes    | Find work for a worker        |
+| working days from 6:45 to 20:45, every 15 minutes    | Merge updates Renovate left   |
 | every hour at :15                                    | Weekly report                 |
 | 3:00                                                 | Keep the schedules alive      |
 | 8:00                                                 | Token reminder                |
@@ -871,7 +885,7 @@ the rollout: update it in the pull request which changes a task.
 | -    | Worker for issues of checks                                               | running |
 | -    | Pick up answers to the workers' questions (issue comments, Slack threads) | running |
 | R1   | Comment on Renovate pull requests held back by the stop list              | running |
-| R3   | Worker checks minor updates and merges them                               | running |
+| R3   | Worker checks minor updates, a script merges them                         | running |
 | R4   | Worker fixes red Renovate pull requests by a fix on `main`                | in R3   |
 | R5   | Worker takes Camunda 8 client updates through their steps                 | in R3   |
 | R7   | One version in all repositories of the cockpit chain at once              | running |

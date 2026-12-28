@@ -47,8 +47,9 @@ chain_next() {
 }
 
 # Without the list of worker runs nothing counts as taken: the status then says a worker will
-# take it, which the search for work checks again anyway.
-taken=$(recent_worker_runs 2>/dev/null | jq -R . | jq -s -c .)
+# take it, which the search for work checks again anyway. A run which still goes on does not count:
+# its worker has left nothing to a person yet.
+taken=$(recent_worker_runs ended 2>/dev/null | jq -R . | jq -s -c .)
 [ -n "$taken" ] || taken='[]'
 
 # A maintainer's pull request which changed in the last three days comes from ongoing work in an
@@ -140,7 +141,7 @@ $board[0] as $items | $approvals[0] as $waiting | . as $all
        status("Part of a chain raise"; "raised in all repositories of the cockpit chain at once, \($when_chain); Renovate closes this one afterwards"; r7)
      elif .fork then status("Comes with the sync"; "a fork takes its updates only by the sync from the Camunda 7 side"; r4)
      elif renovate_merges_it then
-       if left_by_renovate($day_ago) then status("Renovate merges it"; "Renovate left it for a day; R2 merges it at its next run, hourly on working days"; r2)
+       if left_by_renovate($day_ago) then status("Renovate merges it"; "Renovate left it for a day; R2 merges it when a build slot is free, on working days"; r2)
        elif has_checks | not then gap("no checks ran, so neither Renovate nor R2 merges it"; r2)
        elif checks_running then status("Checks running"; "checks running; then Renovate merges it, or R2 after a day"; r2)
        elif checks_red then gap("red, so Renovate does not merge it, and no worker takes a red update which merges by itself"; r4)
@@ -149,6 +150,9 @@ $board[0] as $items | $approvals[0] as $waiting | . as $all
      elif renovate_leaves_it then
        if has_checks | not then gap("no checks ran, so the R3 worker does not take it"; r3)
        elif checks_running then status("Checks running"; "checks running; then the R3 worker checks the update"; r3)
+       elif approved_by_worker then
+         if merge_for_worker then status("Approved by the R3 worker"; "the R3 worker checked it; merge-left-updates.sh merges it when a build slot is free, on working days"; r3)
+         else human("Look at the approved update"; "the R3 worker approved it, but it cannot be merged (\(if checks_red then "red" else .mergeStateStatus end))"; r3) end
        elif minor_update_for_worker and is_taken("Worker minor-update \(.repository)#\(.number)@\(.headRefOid[0:7])") then
          ([comment_bodies[] | capture("<!-- ops-worker-waits-for: (?<t>[^ ]+) -->").t] | last) as $fix
          | if $fix then status("Waits for a fix"; "the R3 worker waits for \($fix) to be merged"; r3)
@@ -184,7 +188,7 @@ $board[0] as $items | $approvals[0] as $waiting | . as $all
          elif $waits_for_approval then status("Fork sync"; "a run waits for approval; merge-sync-prs.sh approves it"; b4)
          elif checks_running then status("Checks running"; "checks running; then merge-sync-prs.sh checks the sync"; b4)
          elif checks_red then human("Look at the red sync"; "a red sync, a person finds out why"; b4)
-         elif checks_green and .mergeStateStatus == "CLEAN" then status("Fork sync"; "merge-sync-prs.sh checks and merges it, hourly on working days"; b4)
+         elif checks_green and .mergeStateStatus == "CLEAN" then status("Fork sync"; "merge-sync-prs.sh checks and merges it when a build slot is free, on working days"; b4)
          else gap("a sync merge-sync-prs.sh cannot merge (\(.mergeStateStatus))"; b4) end
        else human("Review and merge the sync"; "a worker solved the conflicts of a sync; a person reviews and merges it"; b4) end
      elif has_label("from-user-issue") then
@@ -200,7 +204,9 @@ $board[0] as $items | $approvals[0] as $waiting | . as $all
      status("In development"; "by \(.author.login), changed in the last three days"; task_o)
    elif .maintainer then human("Finish or close"; "no change for \(days_still) days; \(.author.login) finishes, merges or closes it"; task_o)
    else human("Review"; "review the pull request of the contributor \(.author.login)"; playbook("I4"; "i4-pull-requests-from-contributors-claude-human"))
-   end) as $status
+   end) as $rated
+| (if $rated.human and in_hand then status("In hand"; "a maintainer has it already (label in-hand): \($rated.note)"; $rated.rule)
+   else $rated end) as $status
 | {repository, number, title, url, author: .author.login, headRefOid, isDraft, createdAt, updatedAt, labels: label_names, story: null} + $status
 ' "$all" > "$out/pull-requests.jsonl"
 rm -f "$all"
@@ -210,7 +216,7 @@ rm -f "$all"
 jq -s -r --slurpfile unreadable <(jq -s '[.[] | select(.list == "pull-requests")]' "$out/unreadable.jsonl") \
   --argjson board_items "$(jq length "$out/board-items.json")" '
 def order: ["Waits for a maintainer", "No rule applies", "Story", "In development", "Checks running",
-            "Part of a chain raise", "Waits for the R3 worker", "Waits for a fix", "Renovate merges it", "Fork sync",
+            "In hand", "Part of a chain raise", "Approved by the R3 worker", "Waits for the R3 worker", "Waits for a fix", "Renovate merges it", "Fork sync",
             "Comes with the sync", "Draft", "Held back by the stop list"] as $o
   | (.group | if startswith("Story: ") then "Story" else . end) as $g | ($o | index($g)) // 99;
 def cell: gsub("\\|"; "\\|");
