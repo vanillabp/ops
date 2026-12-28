@@ -1,0 +1,32 @@
+name: Checks
+# What can go wrong with a script before it runs once: a workflow calls bin/<name> directly, so
+# without the executable bit the step ends with "Permission denied". Files which are only
+# sourced have no first line "#!" and need no such bit.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Every script is executable and has no syntax error
+        run: |
+          failed=0
+          for file in bin/*.sh bin/*.py; do
+            if [ "$(head -c 2 "$file")" = '#!' ] && [ ! -x "$file" ]; then
+              echo "::error file=$file::Not executable. Run: git update-index --chmod=+x $file"
+              failed=1
+            fi
+            if [[ "$file" = *.sh ]] && ! bash -n "$file"; then
+              echo "::error file=$file::Syntax error, see the log."
+              failed=1
+            fi
+          done
+          exit $failed
