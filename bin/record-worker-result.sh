@@ -2,6 +2,10 @@
 # Leaves the result of a worker as a comment on the open daily overview issue, so the next
 # overview lists it under "done by the workers". A result which needs a human also goes to
 # Slack.
+#
+# A worker which ended because the limit of the Claude subscription is used up has the status
+# "limit" (task L). LIMIT_FILE holds the time at which the limit starts again, see run-claude.sh.
+# Nobody has to do anything then: the search for work gives the target to a worker again.
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 result=${1:?result file}
@@ -9,6 +13,11 @@ result=${1:?result file}
 if [ -s "$result" ]; then
   status=$(head -n 1 "$result" | sed 's/^STATUS: *//')
   text=$(tail -n +2 "$result")
+elif [ -s "${LIMIT_FILE:-/dev/null}" ]; then
+  status=limit
+  limit_until=$(cat "$LIMIT_FILE")
+  text=$(printf 'The limit of the Claude subscription is used up until %s. A worker takes this on again after that.\n\n<!-- ops-worker-limit: %s %s -->' \
+    "$limit_until" "$limit_until" "${RUN##*/}")
 else
   status=failed
   text="The worker wrote no result. See its run."

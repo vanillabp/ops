@@ -60,12 +60,21 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
           mkdir -p out
-          claude -p "$(cat prompts/daily-overview.md)" \
+          bin/run-claude.sh "$RUNNER_TEMP/claude-limit" -p "$(cat prompts/daily-overview.md)" \
             --model sonnet \
             --max-turns 40 \
             --permission-mode acceptEdits \
             --allowedTools "Read,Write,Glob,Grep" \
             --disallowedTools "Bash,WebFetch,WebSearch"
+          # Task L: without Claude the overview still has the parts which the scripts write
+          if [ -s "$RUNNER_TEMP/claude-limit" ]; then
+            {
+              echo "The limit of the Claude subscription is used up until $(cat "$RUNNER_TEMP/claude-limit"), so Claude wrote no text today. The scripts wrote the lists below. Red runs and issues are missing."
+              printf '\n## %s\n\n<!-- %s -->\n' "Needs a human" needs-a-human-pull-requests \
+                "Open pull requests" pull-requests "Project boards" boards
+            } > out/overview.md
+            : > out/slack.txt
+          fi
 
       # An answer to the overview continues this session (see "Sessions" in OPERATIONS.md)
       - name: Save the session

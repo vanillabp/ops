@@ -343,8 +343,15 @@ the label `preview-line`, and the search for work leaves them out.
 
 ### B5. Runner and tool drift (Script)
 
-The daily overview names changes of the runner image, the JDK on the runner and the
-versions of `actions/setup-java` and similar actions, before they turn builds red.
+A new runner image or a new JDK can turn a build red without a change in our code. The weekly
+report has a section "Changes of the runner" (`bin/runner-changes.sh`). It reads the image, the
+JDKs, Maven, Node.js and Docker of the runner the report itself runs on and names what is
+different from the last report, with a link to the release notes of the image. It also lists new
+releases of `actions/checkout`, `actions/setup-java`, `actions/setup-node` and `actions/cache`.
+The report keeps the state in a hidden line, so nothing else has to be stored.
+
+GitHub rolls a new image out over some days, so a job of the same day can still run on the older
+one. The log of a job names its image under "Set up job".
 
 ---
 
@@ -413,7 +420,8 @@ does not answer is a documentation gap and becomes a story too.
 A worker is one Claude run (Opus) for one target. The workflow "Find work for a worker"
 looks every 30 minutes on working days from 6:20 to 20:50 Vienna time, without AI, and
 starts the workflow "Worker" for the first target it finds. It starts none while a worker
-is busy, so workers run one at a time.
+is busy, so workers run one at a time, and none while the limit of the Claude subscription is
+used up (see "When the subscription is not enough").
 
 | Kind                  | Target                                                                                                                                                                                                                      |
 |-----------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -442,7 +450,9 @@ to act. Slack stays quiet if the issue or pull request was closed meanwhile or h
 Whoever takes something on which waits for a maintainer, a person or an agent who works for
 one, says so with `bin/in-hand.sh <owner/repo>#<number>`. It adds the label `in-hand`. From
 then on neither the daily overview nor Slack asks a maintainer for it. A pull request with
-the label which did not change for three days is named again.
+the label which did not change for three days is named again. `in-hand` stops only the
+questions: a script still merges an update which a worker approved. `ops-hold` stops that merge
+too.
 
 The token of a worker's checkout reaches only its target. When the fix belongs in another
 repository of the three organizations, the worker clones it with `bin/check-out.sh` and
@@ -576,7 +586,9 @@ lists:
 4. Upstream releases, end-of-life dates and the Camunda 8 build matrix (task U).
 5. The documentation follow-ups (task D): the pull requests merged in the last seven days
    which got a follow-up, and those which have none yet.
-6. The week in numbers: runs rerun after an infrastructure failure, and more as the later
+6. Changes of the runner: image, JDK and the actions which set up a build (task B5).
+7. Stale branches (task C).
+8. The week in numbers: runs rerun after an infrastructure failure, and more as the later
    stages add their work.
 
 The new report closes the report of the week before with the comment "Followed by" and a
@@ -743,9 +755,10 @@ follow-up", where a person sees it.
 
 ### C. Clean-up (Script, weekly)
 
-Delete branches whose pull request was merged, without asking. List the other stale
-branches, such as old `sync/*` branches of closed pull requests; those are deleted only
-after a human's OK.
+GitHub deletes the branch of a merged pull request by itself. The weekly report lists the other
+stale branches (`bin/stale-branches.sh`), such as old `sync/*` branches of closed pull
+requests: no open pull request, and the last commit is older than 14 days. `generated`, `gh-pages`
+and `release/*` are left out. The listed ones are deleted only after a human's OK.
 
 ### T. Timetable (Script)
 
@@ -791,9 +804,12 @@ repository will rarely change.
 2. The daily overview checks the state of every workflow. One in the state
    `disabled_inactivity` or `disabled_manually` counts as work for a human, so that
    day's overview goes to Slack.
-3. Checks 1 and 2 run in this repository and stop with it. So a repository with
-   frequent commits, such as adapter-platform-integration, checks the state of this
-   repository's workflows in its own nightly build and posts to Slack if they are off.
+3. Checks 1 and 2 run in this repository and stop with it. So the workflow `watch-ops.yaml` of
+   adapter-platform-integration, a repository with frequent commits, looks at this repository
+   twice a day. It has a `schedule` of its own, because the nightly builds are started from
+   here. If a workflow here is off, or the ticker started nothing for six hours, it opens an
+   issue there, and closes it once all is well again. It posts nothing to Slack, because the
+   Slack token is a secret of this repository only.
 
 *To be proven: GitHub does not document whether enabling through the API resets the 60
 days. Check 2 makes sure we find out before a schedule stays off.*
@@ -801,8 +817,14 @@ days. Check 2 makes sure we find out before a schedule stays off.*
 ### When the subscription is not enough
 
 A worker which hits the limit of the Claude subscription stops, does not retry, and
-leaves a line in the open daily overview. The task waits for the next run after the
-limit starts again. A hit limit is never a red build.
+leaves a comment with the status `limit` on the open daily overview. The task waits for the
+next run after the limit starts again. A hit limit is never a red build, and Slack stays quiet.
+
+`bin/run-claude.sh` finds this out from the event stream of Claude Code, which says when the
+limit starts again. The comment carries that time and the run in a hidden line
+(`<!-- ops-worker-limit: <time> <run id> -->`). The search for work starts no worker before that
+time, and the run does not count as the one try a target gets in seven days. If the daily
+overview itself hits the limit, it appears with only the lists the scripts write, and says so.
 
 If the weekly report shows 80 % or more for several weeks, in this order:
 
@@ -892,22 +914,20 @@ the rollout: update it in the pull request which changes a task.
 | R7   | One version in all repositories of the cockpit chain at once              | running |
 | B2   | Periodic builds of all repositories at night, two slots, in order         | running |
 | R2   | Merge green pull requests Renovate left although it should merge them     | running |
-| L    | A worker which hits the subscription limit stops and notes it             | open    |
+| L    | A worker which hits the subscription limit stops and notes it             | running |
 | B4   | Fork syncs: approve waiting runs, resolve conflicts of `generated`        | running |
-| B5   | Report changes of the runner image and the JDK                            | open    |
-| K    | Step 3, watching this repository's workflows from a busier repository     | open    |
+| B5   | Report changes of the runner image and the JDK, weekly                    | running |
+| K    | Step 3, watching this repository's workflows from a busier repository     | running |
 | I    | Issues of users: first answer, fix or story (I4 and discussions open)     | running |
 | S    | Security alerts: weekly numbers, a worker per high Dependabot alert       | running |
 | U    | Upstream releases and end of life, weekly in the report                   | running |
 | P    | Release preparation, a worker started by hand for a release plan          | running |
 | D    | Documentation follow-up after a feature                                   | running |
 | C2   | Delete old runs of this repository                                        | running |
-| C    | List stale branches (merged ones are deleted already)                     | open    |
+| C    | List stale branches (merged ones are deleted already)                     | running |
 
-Next in this order: the issues of users, then the rest. B2 still needs one pull request
-per repository which removes its `schedule` trigger, once the scheduler has run a night. R4 (red Renovate
-pull requests) and R5 (Camunda 8 client updates) are part of R3 now: a red build goes
-through the same steps, and the R3 worker follows the Camunda 8 steps of its skill.
+R4 (red Renovate pull requests) and R5 (Camunda 8 client updates) are part of R3 now: a red
+build goes through the same steps, and the R3 worker follows the Camunda 8 steps of its skill.
 
 Known gaps:
 

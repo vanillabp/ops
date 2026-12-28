@@ -30,6 +30,8 @@
 # A target is not given to a worker twice within seven days. The label ops-hold keeps an issue
 # away from the workers, for example while the maintainer decides.
 #
+# None starts while the limit of the Claude subscription is used up (task L).
+#
 # DRY_RUN=1 only prints what it would start.
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -43,9 +45,12 @@ if [ "${busy_workers:-0}" -gt 0 ]; then
   exit 0
 fi
 
-recent=$(recent_worker_runs)
+recent_runs=$(worker_runs)
+recent=$(jq -r '.[].displayTitle' <<< "${recent_runs:-[]}")
 taken() { grep -qxF "Worker $1 $2" <<< "$recent"; }
-recent_runs=$(ops run list -R vanillabp/ops -w worker.yaml -L 200 --json displayTitle,createdAt)
+# Task L: while the limit of the Claude subscription is used up, every worker would end at once
+limit_until=$(worker_limits | cut -d' ' -f1 | sort | tail -n 1)
+[[ "$limit_until" > "$(date -u +%FT%TZ)" ]] || limit_until=""
 # answered_since <repo#number> <time>: did an answer worker start on that thread after <time>?
 answered_since() {
   jq -e --arg prefix "Worker answer $1@" --arg time "$2" \
@@ -55,6 +60,10 @@ answered_since() {
 start() {
   if paused "$1"; then
     return 0
+  fi
+  if [ -n "$limit_until" ]; then
+    summary "Nothing started: the limit of the Claude subscription is used up until $limit_until. Next is $1 $2 $3."
+    exit 0
   fi
   if [ -n "${DRY_RUN:-}" ]; then
     summary "Would start a worker: $1 $2 $3 ($4)"
@@ -203,10 +212,12 @@ for repo in $(repos); do
   [[ "$forks" == *" $repo "* ]] && continue
   prs=$(gh_as "$repo" pr list -R "$repo" --state open --limit 100 \
     --json number,url,author,labels,body,headRefOid,statusCheckRollup \
-    --jq "$pr_conditions"'.[] | select(minor_update_for_worker) | "\(.number) \(.headRefOid[0:7]) \(.url)"' 2>/dev/null)
-  while read -r number sha url; do
+    --jq "$pr_conditions"'.[] | select(minor_update_for_worker) | "\(.number) \(.headRefOid) \(.url)"' 2>/dev/null)
+  while read -r number head url; do
     [ -n "$number" ] || continue
+    sha=${head:0:7}
     taken minor-update "$repo#$number@$sha" && continue
+    runs_ended "$repo" "$head" || continue
     start minor-update "$repo" "$number@$sha" "$url"
   done <<< "$prs"
 done

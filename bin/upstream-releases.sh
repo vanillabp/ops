@@ -37,34 +37,6 @@ fetch() {
   curl -sS --fail -L --max-time 60 -A "$agent" "$1"
 }
 
-# ga_releases <owner/repo>: prints "<tag> <published at>" for each release which is no draft,
-# no pre-release and has a plain version as its tag (v4.2.1, 8.10.14, 3.40.2.1). That leaves
-# out tags like 2.2.4-SNAPSHOT, which Operaton marks as a pre-release, and 4.0.0.CR1.
-# Fails if GitHub gives no answer. The first page of 100 is enough: the busiest repository,
-# camunda/camunda, publishes about 20 releases a week; a page which does not reach back to
-# $since says so on stderr.
-ga_releases() {
-  local list
-  list=$(gh_as vanillabp/ops api "repos/$1/releases?per_page=100" \
-    --jq '.[] | select((.draft or .prerelease) | not) | "\(.tag_name) \(.published_at)"') || return 1
-  if [ "$(wc -l <<< "$list")" -ge 100 ] && [[ "$(tail -n 1 <<< "$list" | cut -d' ' -f2)" > "$since" ]]; then
-    echo "$1 published more than 100 releases since $since; the list is cut." >&2
-  fi
-  grep -E '^v?[0-9]+(\.[0-9]+)+ ' <<< "$list"
-  return 0
-}
-
-# new_releases <name> <owner/repo>: one line of the report with the releases since $since
-new_releases() {
-  local list new
-  if ! list=$(ga_releases "$2" 2> "$work/error"); then
-    echo "- $1 ([$2](https://github.com/$2/releases)): could not be read."
-    return
-  fi
-  new=$(awk -v since="$since" '$2 >= since { print $1 }' <<< "$list" | sort -V -r | paste -sd, - | sed 's/,/, /g')
-  echo "- $1 ([$2](https://github.com/$2/releases)): ${new:-nothing new}$( [ -s "$work/error" ] && echo " ($(cat "$work/error"))")"
-}
-
 echo "New releases since $(date -u -d "$since" +%F):"
 echo
 new_releases "Camunda 8" camunda/camunda

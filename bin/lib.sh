@@ -231,6 +231,8 @@ def renovate_merges_it: .body | test("Automerge\\*\\*: Enabled");
 def renovate_leaves_it: .body | contains("**Automerge**: Disabled");
 def has_checks: (.statusCheckRollup | length) > 0;
 def checks_running: [.statusCheckRollup[] | (.status // "COMPLETED") != "COMPLETED" or (.state // "") == "PENDING"] | any;
+# `gh pr list` gives at most 100 checks of a pull request, and one of the blueprints has more. So
+# who merges on checks_green also asks for mergeStateStatus CLEAN, which counts all of them.
 def checks_green: has_checks and all(.statusCheckRollup[]; (.conclusion // .state) as $c
   | $c == "SUCCESS" or $c == "SKIPPED" or $c == "NEUTRAL");
 def checks_red: has_checks and (checks_running | not) and (checks_green | not);
@@ -264,6 +266,14 @@ def left_by_renovate($day_ago): by_renovate and (.isDraft | not) and .createdAt 
   and .mergeStateStatus == "CLEAN" and checks_green;
 '
 
+# runs_ended <repo> <head sha>: did every workflow run of the commit end? checks_running sees only the
+# first 100 checks of a pull request, so it can miss a job of the blueprints which still runs.
+# If GitHub gives no answer, the answer is no.
+runs_ended() {
+  gh_as "$1" api "repos/$1/actions/runs?head_sha=$2&per_page=100" \
+    --jq '.total_count > 0 and all(.workflow_runs[]; .status == "completed")' 2>/dev/null | grep -qx true
+}
+
 # paused <kind>: is that kind of worker paused in paused-workers.txt? A maintainer pauses a kind
 # while people do the same work by hand, for example a wave of stories on the security alerts,
 # so a worker and a person do not raise the same version twice.
@@ -271,14 +281,63 @@ paused() {
   grep -v '^#' "$ops_root/paused-workers.txt" 2>/dev/null | grep -qxF "$1"
 }
 
+# worker_limits: prints "<end of the limit> <id of the run>" for each worker of the last eight days
+# which hit the limit of the Claude subscription (task L). Such a worker leaves a hidden line in its
+# comment on the daily overview (record-worker-result.sh), and only a comment of the app counts.
+worker_limits() {
+  gh_as vanillabp/ops api --paginate \
+    "repos/vanillabp/ops/issues/comments?since=$(date -u -d '-8 days' +%FT%TZ)&per_page=100" \
+    --jq '.[] | select(.user.login == "vanillabp-ops[bot]")
+          | .body | capture("<!-- ops-worker-limit: (?<until>[0-9TZ:-]+) (?<run>[0-9]+) -->") | "\(.until) \(.run)"' 2>/dev/null
+}
+
+# worker_runs: the runs of the workflow "Worker" of the last seven days as JSON. A run which hit
+# the limit of the subscription is left out: its target was not worked on, so it is free again.
+worker_runs() {
+  local limited
+  limited=$(worker_limits | jq -R -s -c '[split("\n")[] | select(. != "") | split(" ")[1] | tonumber]')
+  gh_as vanillabp/ops run list -R vanillabp/ops -w worker.yaml -L 200 --json databaseId,displayTitle,createdAt,status \
+    --jq "[.[] | select(.createdAt > \"$(date -u -d '-7 days' +%FT%TZ)\")
+           | select(.databaseId | IN(${limited:-[]}[]) | not)]"
+}
+
 # recent_worker_runs: prints the titles of the runs of the workflow "Worker" of the last seven
 # days, such as "Worker minor-update vanillabp/camunda8-adapter#375@1a2b3c4". A target is given
 # to a worker at most once in seven days, so these say what was taken. With the argument
 # "ended", the runs which still go on are left out: their worker has said nothing final yet.
 recent_worker_runs() {
-  gh_as vanillabp/ops run list -R vanillabp/ops -w worker.yaml -L 200 --json displayTitle,createdAt,status \
-    --jq ".[] | select(.createdAt > \"$(date -u -d '-7 days' +%FT%TZ)\")
-          | select(\"${1:-}\" != \"ended\" or .status == \"completed\") | .displayTitle"
+  worker_runs | jq -r --arg which "${1:-}" '.[] | select($which != "ended" or .status == "completed") | .displayTitle'
+}
+
+# ga_releases <owner/repo>: prints "<tag> <published at>" for each release which is no draft,
+# no pre-release and has a plain version as its tag (v4.2.1, 8.10.14, 3.40.2.1). That leaves
+# out tags like 2.2.4-SNAPSHOT, which Operaton marks as a pre-release, and 4.0.0.CR1.
+# Fails if GitHub gives no answer. Reads $since of the caller, a UTC time. The first page of 100
+# is enough: the busiest repository, camunda/camunda, publishes about 20 releases a week; a page
+# which does not reach back to $since says so on stderr.
+ga_releases() {
+  local list
+  list=$(gh_as vanillabp/ops api "repos/$1/releases?per_page=100" \
+    --jq '.[] | select((.draft or .prerelease) | not) | "\(.tag_name) \(.published_at)"') || return 1
+  if [ "$(wc -l <<< "$list")" -ge 100 ] && [[ "$(tail -n 1 <<< "$list" | cut -d' ' -f2)" > "$since" ]]; then
+    echo "$1 published more than 100 releases since $since; the list is cut." >&2
+  fi
+  grep -E '^v?[0-9]+(\.[0-9]+)+ ' <<< "$list"
+  return 0
+}
+
+# new_releases <name> <owner/repo>: one line of the report with the releases since $since
+new_releases() {
+  local list new error
+  error=$(mktemp)
+  if ! list=$(ga_releases "$2" 2> "$error"); then
+    echo "- $1 ([$2](https://github.com/$2/releases)): could not be read."
+    rm -f "$error"
+    return
+  fi
+  new=$(awk -v since="$since" '$2 >= since { print $1 }' <<< "$list" | sort -V -r | paste -sd, - | sed 's/,/, /g')
+  echo "- $1 ([$2](https://github.com/$2/releases)): ${new:-nothing new}$( [ -s "$error" ] && echo " ($(cat "$error"))")"
+  rm -f "$error"
 }
 
 # active_workflows <owner/repo>: prints the ids of the repository's active workflows as a JSON
