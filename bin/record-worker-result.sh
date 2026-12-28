@@ -41,10 +41,24 @@ api_path() {
 question=$(grep -oE 'https://github.com/[^ )]+#issuecomment-[0-9]+' <<< "$text" | head -n 1)
 pull_request=$(grep -oE 'https://github.com/[^ )#]+/pull/[0-9]+' <<< "$text" | head -n 1)
 
+# settled: is there nothing left to do for a person? The target, or the thread of the question, was
+# closed or merged while the worker ran, or a maintainer has it already (label in-hand). If
+# GitHub gives no answer, the message goes out: one too many is better than a lost one.
+settled() {
+  local thread=${question:-$URL}
+  [[ "$thread" =~ ^https://github.com/([^/]+/[^/]+)/(issues|pull)/([0-9]+) ]] || return 1
+  gh_as "${BASH_REMATCH[1]}" api "repos/${BASH_REMATCH[1]}/issues/${BASH_REMATCH[3]}" \
+    --jq '.state == "closed" or ([.labels[].name] | index("in-hand") != null)' 2>/dev/null | grep -qx true
+}
+
 case "$status" in
   needs-human | failed)
-    slack_post "$(printf 'Worker needs a human: %s %s\n%s\nReply in this thread or on GitHub (replies here are copied to the GitHub issue).' \
-      "$REPOSITORY" "$status" "${question:-$URL}")"
+    if settled; then
+      summary "Slack not posted: it is closed, or a maintainer has it already."
+    else
+      slack_post "$(printf 'Worker needs a human: %s %s\n%s\nReply in this thread or on GitHub (replies here are copied to the GitHub issue).' \
+        "$REPOSITORY" "$status" "${question:-$URL}")"
+    fi
     ;;
 esac
 

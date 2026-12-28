@@ -249,6 +249,15 @@ def of_a_chain_raise: .author.login == "app/vanillabp-ops" and has_label("chain-
 # task R3: a minor or major update whose build has finished, for a minor-update worker
 def minor_update_for_worker: by_renovate and ((has_label("stop-list") or has_label("ops-hold")) | not)
   and renovate_leaves_it and has_checks and (checks_running | not) and (is_chain_update | not);
+# task R3: the minor-update worker read this commit and found nothing to change. It does not wait
+# for a build slot itself, it leaves the merge to merge-left-updates.sh with this hidden line.
+def approved_by_worker: . as $pr | minor_update_for_worker and any((.comments // [])[];
+  .author.login == "vanillabp-ops" and (.body | contains("<!-- ops-worker-merge: \($pr.headRefOid) -->")));
+def merge_for_worker: approved_by_worker and (.isDraft | not) and (has_label("from-user-issue") | not)
+  and .mergeStateStatus == "CLEAN" and checks_green;
+# A maintainer, or an agent who works for one, has it already: nobody has to be told about it.
+# After three days without a change it counts as left alone and is named again.
+def in_hand: has_label("in-hand") and .updatedAt > (now - 3 * 86400 | todate);
 # task R2: an update Renovate should have merged by itself, opened before $day_ago
 def left_by_renovate($day_ago): by_renovate and (.isDraft | not) and .createdAt < $day_ago
   and (is_chain_update | not) and renovate_merges_it and (has_label("stop-list") | not) and (has_label("from-user-issue") | not)
@@ -264,10 +273,12 @@ paused() {
 
 # recent_worker_runs: prints the titles of the runs of the workflow "Worker" of the last seven
 # days, such as "Worker minor-update vanillabp/camunda8-adapter#375@1a2b3c4". A target is given
-# to a worker at most once in seven days, so these say what was taken.
+# to a worker at most once in seven days, so these say what was taken. With the argument
+# "ended", the runs which still go on are left out: their worker has said nothing final yet.
 recent_worker_runs() {
-  gh_as vanillabp/ops run list -R vanillabp/ops -w worker.yaml -L 200 --json displayTitle,createdAt \
-    --jq ".[] | select(.createdAt > \"$(date -u -d '-7 days' +%FT%TZ)\") | .displayTitle"
+  gh_as vanillabp/ops run list -R vanillabp/ops -w worker.yaml -L 200 --json displayTitle,createdAt,status \
+    --jq ".[] | select(.createdAt > \"$(date -u -d '-7 days' +%FT%TZ)\")
+          | select(\"${1:-}\" != \"ended\" or .status == \"completed\") | .displayTitle"
 }
 
 # active_workflows <owner/repo>: prints the ids of the repository's active workflows as a JSON

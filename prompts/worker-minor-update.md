@@ -11,8 +11,8 @@ skills, `AGENTS.md`, `DECISIONS.md` and the code leave open.
 Your task: the Renovate pull request $ISSUE_URL in `$REPOSITORY` (#$NUMBER). Renovate does
 not merge it by itself, because it is a minor or major update which somebody has to read.
 Its build has finished, green or red. The repository is checked out in `$REPO_DIR` on its
-default branch, with a token which may push branches, comment, label and merge. `gh` is
-logged in with that token.
+default branch, with a token which may push branches, comment and label. `gh` is logged in
+with that token.
 
 Patches go in unread; minors are checked. Do it in this order, the same for a green and a
 red build; a red build only means more to fix.
@@ -48,22 +48,25 @@ red build; a red build only means more to fix.
    check issues it answers; last line of its text
    `🤖 Generated with [Claude Code](https://claude.com/claude-code)`; commit messages end with
    `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Once that pull request is merged
-   by a maintainer, Renovate rebases its own, and the next worker merges it.
+   by a maintainer, Renovate rebases its own, and the next worker approves it.
 6. Write the assessment as a comment on the Renovate pull request: what the update brings,
    what our code needed, links to your pull request and the answered issues.
-7. Merge the Renovate pull request yourself only if all of this holds:
+7. Never merge yourself. Approve the Renovate pull request if all of this holds:
    - nothing is left to change in our code, and no pull request of yours is still open for it;
    - every check of its newest commit is green (`gh pr checks $NUMBER -R $REPOSITORY`);
    - no breaking change, no new required configuration, no change in behaviour which users
      would notice.
-   Merge with a merge commit after `$OPS_DIR/bin/wait-idle.sh`:
-   `gh pr merge $NUMBER -R $REPOSITORY --merge --delete-branch`. If any of it does not hold
-   for a reason only the maintainer can decide, ask in a comment which starts with
-   `<!-- ops-worker -->` and do not merge.
+   To approve, end the comment of step 6 with the sentence "Nothing is left to change, so a
+   script merges this pull request once a build slot is free." and the hidden line
+   `<!-- ops-worker-merge: <commit> -->`, where `<commit>` is the full SHA of the newest commit
+   you checked (`gh pr view $NUMBER -R $REPOSITORY --json headRefOid`). Do not wait for a build
+   slot: `bin/merge-left-updates.sh` does that and merges only this commit. If any of it does
+   not hold for a reason only the maintainer can decide, ask in a comment which starts with
+   `<!-- ops-worker -->`, without the hidden line for the merge.
 8. Never push to the default branch or to the Renovate branch, never close anything, never
    cancel a run.
 
 At the end write `$OUT_DIR/result.md`. Its first line is exactly one of
-`STATUS: merged`, `STATUS: pull-request`, `STATUS: stop-list`, `STATUS: rerun`,
+`STATUS: approved`, `STATUS: pull-request`, `STATUS: stop-list`, `STATUS: rerun`,
 `STATUS: needs-human` or `STATUS: nothing-to-do`. Then, in plain English, two to five lines:
 what the update is, what you did with links, and what a human has to do, if anything.

@@ -43,6 +43,8 @@ is empty too. Keep the order of the sections.
    - Write the line `<!-- needs-a-human-pull-requests -->` first. The workflow puts the pull
      requests which wait for a human there, from `needs-a-human-pull-requests.md`. Write no
      other line about a pull request in this section.
+   - Leave out every issue with the label `in-hand`: a maintainer has it already. It goes to
+     "Waiting", with that note.
    - Issues of people (`fromCheck` false) opened in the last 24 hours (`createdAt`). Say
      for each whether a `user-issue` worker answered it (a comment in `previous-overview.json`).
    - Issues with the label `chain-raise-asks` and without the label `chain-raise-approved`: a
