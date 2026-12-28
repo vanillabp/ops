@@ -818,13 +818,20 @@ days. Check 2 makes sure we find out before a schedule stays off.*
 
 A worker which hits the limit of the Claude subscription stops, does not retry, and
 leaves a comment with the status `limit` on the open daily overview. The task waits for the
-next run after the limit starts again. A hit limit is never a red build, and Slack stays quiet.
+next run after the limit starts again. A hit limit is never a red build, and the worker posts
+nothing to Slack.
 
 `bin/run-claude.sh` finds this out from the event stream of Claude Code, which says when the
 limit starts again. The comment carries that time and the run in a hidden line
 (`<!-- ops-worker-limit: <time> <run id> -->`). The search for work starts no worker before that
 time, and the run does not count as the one try a target gets in seven days. If the daily
-overview itself hits the limit, it appears with only the lists the scripts write, and says so.
+overview itself hits the limit, it appears with only the lists the scripts write, and says so,
+in Slack too: with the weekly limit no worker may start for days.
+
+If there is usage again earlier, for example after a change to a bigger plan, delete the hidden
+line from the comments with the status `limit`, or delete those comments. The next search for work
+then starts workers again. A target whose comment has no hidden line counts as taken for seven
+days; start the workflow "Worker" by hand for one which cannot wait.
 
 If the weekly report shows 80 % or more for several weeks, in this order:
 

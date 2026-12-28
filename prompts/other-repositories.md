@@ -19,6 +19,14 @@ which covers it. A finding can be the halfway state of such work. Then do not st
 second fix and do not ask: say in a comment on the issue which pull request or story covers
 it, and end with `STATUS: nothing-to-do`.
 
+One case is different: a worker before you may have ended in the middle of the same target,
+because the limit of the Claude subscription was used up. Workers run one at a time, so a branch
+`ops/...` or `sync/...` for your target whose last commit is from `vanillabp-ops[bot]` and which
+has no pull request belongs to nobody any more. Read what is there, check it as you would check
+the work of somebody else, and carry on on that branch instead of starting a second one. If the
+pull request is open already, finish what is missing in it: the text, the comment on the issue,
+the result.
+
 ## Answer where you were asked
 
 If you were started for an issue or a pull request, write what you did as a comment there,

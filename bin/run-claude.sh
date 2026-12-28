@@ -24,22 +24,31 @@ code=$?
 
 jq -r 'select(.type == "result") | .result // empty' "$stream" 2>/dev/null
 
-# The newest report on the limits counts, and only if the run failed: a session which was
-# refused once and finished its work later is done. 'rejected' is the word for a used-up limit;
-# 'allowed_warning' only says that it comes close.
-failed=$(jq -r 'select(.type == "result") | .is_error' "$stream" 2>/dev/null | tail -n 1)
-if [ "$code" -ne 0 ] || [ "$failed" = true ]; then
-  resets_at=$(jq -r 'select(.type == "rate_limit_event") | .rate_limit_info
+# A run which failed ends quietly only if the limit made it fail. So if there is a result, the result
+# has to say it: status 429 after a rejected request, or the words for a used-up limit. The report
+# on the limits alone is not enough, because a session can go on after a rejection (extra usage,
+# another model) and fail for a reason of its own, and a 429 alone can be a short pause of the API.
+# Without a result, for example after a kill, the newest report counts. 'rejected' is the word for a
+# used-up limit; 'allowed_warning' only says that it comes close.
+result=$(jq -c 'select(.type == "result")' "$stream" 2>/dev/null | tail -n 1)
+if [ "$code" -ne 0 ] || [ "$(jq -r .is_error <<< "$result")" = true ]; then
+  rejected_until=$(jq -r 'select(.type == "rate_limit_event") | .rate_limit_info
     | if .status == "rejected" then (.resetsAt // 0) else "" end' "$stream" 2>/dev/null | tail -n 1)
-  # the answer itself says it too, but names the time only in words
-  if [ -z "$resets_at" ] && jq -r 'select(.type == "result")
-      | .api_error_status == 429 and ((.result // "") | test("hit your .*limit"))' "$stream" 2>/dev/null | grep -qx true; then
-    resets_at=0
+  if [ -n "$result" ]; then
+    limited=$(jq -r --arg rejected "$rejected_until" '((.result // "") | tostring | test("hit your .*limit"))
+      or (.api_error_status == 429 and $rejected != "")' <<< "$result")
+  else
+    limited=$([ -n "$rejected_until" ] && echo true)
   fi
-  if [ -n "$resets_at" ]; then
-    # without a time, or with one which has passed, try again in an hour
+  if [ "$limited" = true ]; then
+    # Try again in an hour if there is no time, or one which cannot be right: in the past, or
+    # further away than the longest limit, which is a week.
     now=$(date -u +%s)
-    [ "$resets_at" -gt "$now" ] || resets_at=$((now + 3600))
+    resets_at=$now
+    [[ "$rejected_until" =~ ^[0-9]{1,12}$ ]] && resets_at=$rejected_until
+    if [ "$resets_at" -le "$now" ] || [ "$resets_at" -gt $((now + 7 * 86400 + 3600)) ]; then
+      resets_at=$((now + 3600))
+    fi
     date -u -d "@$resets_at" +%FT%TZ > "$limit_file"
     echo "The limit of the Claude subscription is used up until $(cat "$limit_file")."
     exit 0

@@ -73,7 +73,8 @@ jobs:
               printf '\n## %s\n\n<!-- %s -->\n' "Needs a human" needs-a-human-pull-requests \
                 "Open pull requests" pull-requests "Project boards" boards
             } > out/overview.md
-            : > out/slack.txt
+            # publish-overview.sh posts the same line only once
+            echo "The limit of the Claude subscription is used up until $(cat "$RUNNER_TEMP/claude-limit"), no worker starts" > out/slack.txt
           fi
 
       # An answer to the overview continues this session (see "Sessions" in OPERATIONS.md)
