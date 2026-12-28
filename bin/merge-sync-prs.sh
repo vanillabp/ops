@@ -9,8 +9,9 @@
 #    DECISIONS.pending/ between the commit of the last sync and the one of this sync. A new
 #    decision may need one in the fork, and that takes a person.
 # 2. No Camunda name where the fork's engine is meant. The search of the fork's CONTRIBUTING.md
-#    finds no added line. Each fork has its own search, see FORKS below. An import does not
-#    count: the recipe renames it, and one it missed does not compile.
+#    finds no added line. Each fork has its own search, see FORKS below. An import of the engine
+#    or of VanillaBP does not count: the recipe renames it, and one it missed does not compile.
+#    An import of another library counts, because it compiles whether it is meant or not.
 # 3. The same tests. The build of the pull request runs as many more or fewer tests than the
 #    build of main which it starts from, as the Camunda 7 side runs more or fewer between the
 #    two commits. So the sync brought every test of the Camunda 7 side and lost none of the
@@ -124,14 +125,15 @@ tests_of() {
 }
 
 # added_lines: reads JSON objects with the filename and the patch of a file and prints
-# "<file><tab><line in the new file><tab><text>" for each added line which is no import
+# "<file><tab><line in the new file><tab><text>" for each added line which is no import of the
+# engine or of VanillaBP
 added_lines() {
   jq -r '"\u0001\(.filename)\n\(.patch)"' \
     | awk '/^\001/ { file = substr($0, 2); next }
            /^@@ / { split($3, at, ","); line = substr(at[1], 2) - 1; next }
            /^-/ || /^\\/ { next }
            { line++ }
-           /^\+/ && !/^\+import (static )?[A-Za-z0-9_.*]+;/ { print file "\t" line "\t" substr($0, 2) }'
+           /^\+/ && !/^\+import (static )?(org\.(camunda|operaton|cibseven)|io\.vanillabp)\.[A-Za-z0-9_.*]+;/ { print file "\t" line "\t" substr($0, 2) }'
 }
 
 # as_list: the reasons as a markdown list. A line which is indented already is a place which
@@ -183,21 +185,33 @@ hold_reasons() {
   fi
 
   # 2. No Camunda name where the engine of the fork is meant
-  local added hits count shown=20 searched blob
+  local files added unread hits count shown=20 searched blob
   if [ "$where" = upstream ]; then
     searched="the [changes of $upstream](https://github.com/$upstream/compare/$old...$new)"
     blob="https://github.com/$upstream/blob/$new"
-    added=$(gh_as "$upstream" api "repos/$upstream/compare/$old...$new" \
-      --jq '.files[] | select(.filename | test("\\.(java|yaml|properties)$")) | select(.patch) | {filename, patch}' 2>/dev/null \
-      | added_lines)
+    files=$(gh_as "$upstream" api "repos/$upstream/compare/$old...$new" \
+      --jq '.files | {all: length, read: map(select(.filename | test("\\.(java|yaml|properties)$")))}' 2>/dev/null) \
+      || { echo "? GitHub did not give the changes of $upstream ${old:0:8}...${new:0:8}."; return 0; }
   else
     # The recipe and the script which wrote the type renames are copied into 'generated' as
     # they were used. They name Camunda on purpose.
     searched="the [new commit of 'generated'](https://github.com/$repo/commit/$generated)"
     blob="https://github.com/$repo/blob/$generated"
-    added=$(gh_as "$repo" api "repos/$repo/commits/$generated" \
-      --jq '.files[] | select(.filename | test("^(rewrite|bin)/") | not) | select(.patch) | {filename, patch}' 2>/dev/null \
-      | added_lines)
+    files=$(gh_as "$repo" api "repos/$repo/commits/$generated" \
+      --jq '.files | {all: length, read: map(select(.filename | test("^(rewrite|bin)/") | not))}' 2>/dev/null) \
+      || { echo "? GitHub did not give the changes of ${generated:0:8} in $repo."; return 0; }
+  fi
+  added=$(jq -c '.read[] | select(.patch) | {filename, patch}' <<< "$files" | added_lines) \
+    || { echo "? The changes GitHub gave for the search could not be read."; return 0; }
+  # GitHub leaves out the diff of a file when it is too big, and names at most 300 files. What
+  # the search could not read is no proof that there is nothing. A renamed or binary file has no
+  # diff either, but also no changed lines.
+  unread=$(jq -r '.read[] | select(.patch | not) | select(.changes > 0) | .filename' <<< "$files")
+  if [ -n "$unread" ]; then
+    echo "The search for Camunda names could not read these files in $searched, because GitHub gives no diff of them: $(tr '\n' ' ' <<< "$unread")"
+  fi
+  if [ "$(jq .all <<< "$files")" -ge 300 ]; then
+    echo "GitHub names only the first 300 files of $searched, so the search for Camunda names did not read all of them."
   fi
   # "the Camunda 7 extension" and "the Camunda 7 adapter" name the side the code comes from,
   # not the engine, as in "decision 22 in the Camunda 7 extension's DECISIONS.md". The search
