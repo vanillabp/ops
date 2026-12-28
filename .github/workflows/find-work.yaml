@@ -39,8 +39,9 @@ jobs:
           owner: Phactum
           repositories: mongodb-changesets
       # Task R7: one version raised in all repositories of the Business Cockpit chain. A failure
-      # here must not keep the workers from their work.
-      - name: Take the raises of the cockpit chain one step further
+      # here must not keep the workers from their work, so the last step reports it.
+      - id: chain
+        name: Take the raises of the cockpit chain one step further
         continue-on-error: true
         env:
           GH_TOKEN_VANILLABP: ${{ steps.vanillabp.outputs.token }}
@@ -59,3 +60,9 @@ jobs:
           # only to translate replies copied from Slack into English, with Haiku
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: bin/find-work.sh
+      # Without this step the run would be green, and the daily overview lists only red runs
+      - name: The raises of the cockpit chain did not fail
+        if: ${{ !cancelled() && steps.chain.outcome == 'failure' }}
+        run: |
+          echo "::error title=Chain raise::bin/chain-raise.sh failed, see its step above."
+          exit 1

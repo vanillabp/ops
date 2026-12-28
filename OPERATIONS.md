@@ -193,7 +193,8 @@ The six repositories of the Business Cockpit chain have to name the same Spring 
 and JaCoCo, because their artifacts end up in one application. Renovate raises them in each
 repository on its own, so one repository moves first and the chain check of business-cockpit
 is red until the last one has followed. So these versions are raised in all repositories at
-once (`bin/chain-raise.sh`, before each search for work):
+once (`bin/chain-raise.sh`, before each search for work). If the script fails, the search for
+work still runs, and its run ends red, so the daily overview shows it:
 
 1. The first Renovate pull request which raises one of them in one of the six repositories
    starts a raise: an issue in business-cockpit with the label `chain-raise`. Its first line
