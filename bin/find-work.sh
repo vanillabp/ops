@@ -7,6 +7,9 @@
 #   minor-update a Renovate pull request Renovate does not merge by itself (a minor or major),
 #                whose build has finished, not held back by the stop list, not in a fork;
 #                once per head commit, so a rebase after a fix brings it back (task R3)
+#   update-group an update with Renovate pull requests in more than one repository, or in a fork,
+#                whose builds have ended and which nobody judged as a whole yet; again when a
+#                pull request joins (update-groups.sh, task R8)
 #   chain-raise  a pull request of a raise of the cockpit chain (chain-raise.sh) whose build is
 #                red for more than an hour, so task B1 had its chance; once per head (task R7)
 #   sync-conflict a fork's sync pull request from 'generated' whose merge into main has
@@ -205,6 +208,15 @@ for repo in $(repos); do
     start check-issue "$repo" "$number" "$url"
   done <<< "$issues"
 done
+
+# 1b. The same update in several repositories, or one in a fork (task R8). Before the single
+# updates, so the worker of a single one can read what was found out for all of them.
+while read -r repo number id url; do
+  [ -n "$number" ] || continue
+  taken update-group "$repo#$number@$id" && continue
+  start update-group "$repo" "$number@$id" "$url"
+done < <("$(dirname "$0")/update-groups.sh" \
+  | jq -r 'select(.settled and .assessment == null) | "\(.lead.repository) \(.lead.number) \(.id) \(.lead.url)"')
 
 # 2. Minor and major updates of Renovate (task R3). Forks take their updates by the sync.
 for repo in $(repos); do

@@ -9,6 +9,7 @@
 #
 #   pull-requests.jsonl                   one line per pull request with its status
 #   pull-requests-table.md                all of them grouped by status, as a table
+#   update-groups.md                      one block per update of several repositories (task R8)
 #   needs-a-human-pull-requests.md        the list items for "Needs a human"
 #   slack-pull-requests.txt               the same items as lines for Slack
 #
@@ -92,7 +93,12 @@ for repo in $([ -z "${PR_STATUS_RAW:-}" ] && repos); do
 done
 rm -f "$out/.error"
 
-jq -s -c --slurpfile board "$out/board-items.json" --slurpfile approvals <(jq -s . "$out/runs-waiting-for-approval.jsonl") \
+# Task R8: the updates which are judged once for several repositories
+if ! "$(dirname "$0")/update-groups.sh" "$all" > "$out/.update-groups.jsonl"; then
+  : > "$out/.update-groups.jsonl"
+fi
+
+jq -s -c --slurpfile groups "$out/.update-groups.jsonl" --arg when_group "$(next_run update-group)" --slurpfile board "$out/board-items.json" --slurpfile approvals <(jq -s . "$out/runs-waiting-for-approval.jsonl") \
   --argjson taken "$taken" --arg when_update "$(next_run minor-update)" --arg when_sync "$(next_run sync-conflict)" --arg when_chain "$(chain_next)" --arg when_chain_worker "$(next_run chain-raise)" --arg quiet_since "$quiet_since" --arg day_ago "$day_ago" \
   "$pr_conditions"'
 def ops($path): "https://github.com/vanillabp/ops/blob/main/" + $path;
@@ -101,6 +107,7 @@ def r2: playbook("R2"; "r2-what-renovate-merges-by-itself-script");
 def r3: playbook("R3"; "r3-minor-and-major-updates-claude");
 def r4: playbook("R4"; "r4-red-pull-requests-claude");
 def r7: playbook("R7"; "r7-one-version-in-all-repositories-of-the-cockpit-chain-script-claude-for-a-red-build");
+def r8: playbook("R8"; "r8-the-same-update-in-several-repositories-script-and-claude");
 def b4: playbook("B4"; "b4-fork-syncs-script-claude-for-conflicts");
 def workers: playbook("Workers"; "workers");
 def task_o: playbook("O"; "o-daily-overview-claude");
@@ -205,6 +212,15 @@ $board[0] as $items | $approvals[0] as $waiting | . as $all
    elif .maintainer then human("Finish or close"; "no change for \(days_still) days; \(.author.login) finishes, merges or closes it"; task_o)
    else human("Review"; "review the pull request of the contributor \(.author.login)"; playbook("I4"; "i4-pull-requests-from-contributors-claude-human"))
    end) as $rated
+# An update of a group has one block of its own. Its line stays where a person has to act on this
+# pull request alone, where it belongs to a story, and where another rule has it already.
+| (first($groups[] | select(any(.pullRequests[]; .url == $pr.url))) // null) as $group
+| (if $group and ($rated.group == "No rule applies" or $rated.group == "Comes with the sync") then
+     if $group.assessment then status($rated.group | if . == "No rule applies" then "Judged as a group" else . end; "judged together with the other pull requests of \($group.name), see its block above"; r8)
+     elif is_taken("Worker update-group \($group.lead.repository)#\($group.lead.number)@\($group.id)") then
+       human("Look at the update group"; "the update-group worker left no assessment of \($group.name)"; r8)
+     else status("Waits for the R8 worker"; "judged once for all repositories with \($group.name), \($when_group)"; r8) end
+   else $rated end) as $rated
 | (if $rated.human and in_hand then status("In hand"; "a maintainer has it already (label in-hand): \($rated.note)"; $rated.rule)
    else $rated end) as $status
 | {repository, number, title, url, author: .author.login, headRefOid, isDraft, createdAt, updatedAt, labels: label_names, story: null} + $status
@@ -216,7 +232,7 @@ rm -f "$all"
 jq -s -r --slurpfile unreadable <(jq -s '[.[] | select(.list == "pull-requests")]' "$out/unreadable.jsonl") \
   --argjson board_items "$(jq length "$out/board-items.json")" '
 def order: ["Waits for a maintainer", "No rule applies", "Story", "In development", "Checks running",
-            "In hand", "Part of a chain raise", "Approved by the R3 worker", "Waits for the R3 worker", "Waits for a fix", "Renovate merges it", "Fork sync",
+            "In hand", "Part of a chain raise", "Approved by the R3 worker", "Waits for the R3 worker", "Waits for the R8 worker", "Judged as a group", "Waits for a fix", "Renovate merges it", "Fork sync",
             "Comes with the sync", "Draft", "Held back by the stop list"] as $o
   | (.group | if startswith("Story: ") then "Story" else . end) as $g | ($o | index($g)) // 99;
 def cell: gsub("\\|"; "\\|");
@@ -243,3 +259,24 @@ def prs: if length == 1 then "[\(.[0] | name)](\(.[0].url)) \(.[0].title | cell)
   jq -r 'select(.list == "pull-requests") | "Read the pull requests again: \(.repository) could not be read"' "$out/unreadable.jsonl"
   jq -r 'select(.human) | "\(.todo): \(.repository | sub("^vanillabp/"; ""))#\(.number) \(.title | .[0:50]) (<\(.rule.url)|\(.rule.name)>)"' "$out/pull-requests.jsonl"
 } | sort > "$out/slack-pull-requests.txt"
+
+# One block per update of several repositories, with the assessment a worker wrote. It is read from
+# its comment, and only a comment of the app counts. A long one is cut, the link has the rest.
+: > "$out/update-groups.md"
+while read -r group; do
+  [ -n "$group" ] || continue
+  link=$(jq -r '.assessment // empty' <<< "$group")
+  text="Not judged yet. A worker does it, $(next_run update-group)."
+  if [ -n "$link" ]; then
+    repo=$(sed -E 's|https://github.com/([^/]+/[^/]+)/.*|\1|' <<< "$link")
+    text=$(gh_as "$repo" api "repos/$repo/issues/comments/${link##*-}" \
+      --jq 'select(.user.login == "vanillabp-ops[bot]") | .body' 2>/dev/null | sed '/^<!-- .* -->$/d' | head -c 3000)
+    text="${text:-The assessment could not be read.}"$'\n\n'"[The assessment]($link)"
+  fi
+  jq -r --slurpfile rated "$out/pull-requests.jsonl" --arg text "$text" '
+    "### \(.name)\n",
+    (.pullRequests[] | . as $pr | ([$rated[] | select(.url == $pr.url)][0]) as $status
+     | "- [\(.repository | sub("^vanillabp/"; ""))#\(.number)](\(.url)) \(.title): \($status.group | gsub("^Story: .*"; "belongs to a story"))"),
+    "\n\($text)\n"' <<< "$group" >> "$out/update-groups.md"
+done < "$out/.update-groups.jsonl"
+rm -f "$out/.update-groups.jsonl"

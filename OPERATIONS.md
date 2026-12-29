@@ -171,7 +171,7 @@ other minor waits for a worker which reads them.
 4. If the fix needs a change which would break a decision or the stop list, ask.
 
 In the forks Renovate pull requests are not fixed. They resolve themselves with the next
-sync from camunda7-adapter.
+sync from camunda7-adapter, or with a rule which R8 finds missing.
 
 ### R5. Camunda 8 client and engine updates (Claude)
 
@@ -231,6 +231,32 @@ Closing the issue gives a raise up, and the same version is not raised again. No
 no R2 merge takes a Renovate pull request of these versions, and no `check-issue` worker the
 chain check issue while a raise is open. The line `chain-raise` in `paused-workers.txt` stops
 the script and its worker.
+
+### R8. The same update in several repositories (Script and Claude)
+
+The worker of R3 looks at one pull request at a time and never at a fork. So nobody saw that nine
+pull requests of three repositories belonged together, and that a rule for them existed already.
+
+1. A script (`bin/update-groups.sh`) looks at the open Renovate pull requests of all repositories
+   together, the forks included. Two belong together if they raise the same package, or if
+   Renovate gave them the same branch, which it names after its group. A group counts if it has
+   pull requests in more than one repository, or one in a fork.
+2. Left out are pull requests which are taken care of already: an update which Renovate or R2
+   merges, a chain raise (R7), a draft, and the label `ops-hold`. One which the stop list holds
+   back stays in the group, because it is a decision which the others may lack. If all of them are
+   held back, there is nothing to judge.
+3. When every build of the group has ended, the search for work starts one `update-group` worker,
+   before the worker of R3 takes the single pull requests. It finds out where the dependency comes
+   from, whether it reaches a released artifact, which repositories have it, and whether a decision
+   exists: in the stop list, a Renovate rule, a comment at a pin or a `DECISIONS.md`.
+4. If a decision exists and a repository lacks it, the worker opens a pull request with the missing
+   rule, preferably in `vanillabp/renovate-config`, because a fork keeps its own `renovate.json`. A
+   maintainer merges it. It writes no rule for something nobody decided, and it closes nothing:
+   Renovate closes its pull requests once the rule is in.
+5. A script (`bin/post-group-assessment.sh`) puts the assessment on the first pull request and a
+   link to it on every other one. The hidden line `<!-- ops-update-group: <link> -->` says that a
+   pull request is covered. If another one joins the group later, the group is judged again.
+6. The daily overview has one block per group with the assessment and its pull requests.
 
 ---
 
@@ -428,6 +454,7 @@ used up (see "When the subscription is not enough").
 | `check-issue`         | An open issue a check opened (author github-actions, or label `client-configuration`), with no open pull request which closes it                                                                                            |
 | `red-run`             | The newest run of a workflow on the default branch is red, and was rerun already or failed more than two hours ago (B3). Not if an open issue of a check reports on a run of that workflow: its `check-issue` worker has it |
 | `minor-update`        | A Renovate pull request Renovate does not merge by itself, whose build has finished, not labelled `stop-list`, not in a fork. Once per head commit, so a rebase after a fix brings it back (R3).                            |
+| `update-group`        | An update with Renovate pull requests in more than one repository, or in a fork, whose builds have ended and which nobody judged as a whole yet. Once per set of pull requests (R8).                                        |
 | `chain-raise`         | A red pull request of a raise of the cockpit chain. Once per head commit (R7).                                                                                                                                              |
 | `sync-conflict`       | A fork's sync pull request from `generated` whose merge into `main` has conflicts, with no open pull request of a branch `sync/...-<sha8>` for the same commit. Once per head of `generated` (B4).                          |
 | `user-issue`          | An open issue of somebody without write access, opened in the last 14 days, which nobody of the project answered yet (I1 to I3).                                                                                            |
@@ -524,9 +551,10 @@ The overview lists, in this order:
    request for which no rule applies.
 3. Done by the workers since the last report.
 4. Waiting: issues of checks, older issues of people.
-5. Open pull requests: a table of every open pull request of every repository, grouped by
+5. Updates in several repositories: one block per update with its assessment (R8).
+6. Open pull requests: a table of every open pull request of every repository, grouped by
    status, each with the reason and a link to the rule behind it.
-6. Project boards: a table per board with Backlog, Ready, In progress and In review, then
+7. Project boards: a table per board with Backlog, Ready, In progress and In review, then
    items longer than 5 working days in progress or review and items in Ready without
    acceptance criteria.
 
@@ -542,13 +570,15 @@ promise a path the workers do not take. The first status which fits wins:
 | Story                      | Its body links a board item (`projects/<n>?pane=issue&itemId=<id>`), it closes an issue on a board, or it is on a board itself                                                                                                                                                                            | the story                           |
 | Draft                      | A draft                                                                                                                                                                                                                                                                                                   | O                                   |
 | Held back by the stop list | Renovate, label `stop-list`; the entry, or "indirect case"                                                                                                                                                                                                                                                | STOP-LIST.md                        |
-| Comes with the sync        | Renovate in a fork                                                                                                                                                                                                                                                                                        | R4                                  |
+| Comes with the sync        | Renovate in a fork, judged by the R8 worker or not part of a group                                                                                                                                                                                                                                        | R4, R8                              |
 | Checks running             | Renovate or a sync whose checks run; says who takes it next                                                                                                                                                                                                                                               | R2, R3, B4                          |
 | Part of a chain raise      | A Renovate update of Spring Boot, Quarkus or JaCoCo in the cockpit chain, or a pull request of the raise itself; a red one the worker could not fix waits for a maintainer                                                                                                                                | R7                                  |
 | Renovate merges it         | Renovate, "Automerge: Enabled", green: Renovate merges it, or R2 after a day                                                                                                                                                                                                                              | R2                                  |
 | In hand                    | It would wait for a maintainer, but has the label `in-hand` and changed in the last three days                                                                                                                                                                                                            | Workers                             |
 | Approved by the R3 worker  | The R3 worker read this commit and found nothing to change; the script of R2 merges it when a build slot is free                                                                                                                                                                                          | R3                                  |
 | Waits for the R3 worker    | Renovate, a minor or major the R3 worker takes (green or red), and when the next worker can run                                                                                                                                                                                                           | R3                                  |
+| Waits for the R8 worker    | An update of several repositories, or in a fork, which is not judged yet, and for which no other rule applies                                                                                                                                                                                             | R8                                  |
+| Judged as a group          | The same, and the R8 worker has judged it; see its block in the overview                                                                                                                                                                                                                                  | R8                                  |
 | Waits for a fix            | The R3 worker took this commit and waits for its fix to be merged                                                                                                                                                                                                                                         | R3                                  |
 | Fork sync                  | A sync which `merge-sync-prs.sh` approves or merges, or whose conflicts a worker solves or has solved                                                                                                                                                                                                     | B4                                  |
 | In development             | A maintainer's pull request which changed in the last three days                                                                                                                                                                                                                                          | O                                   |
@@ -919,6 +949,7 @@ the rollout: update it in the pull request which changes a task.
 | R4   | Worker fixes red Renovate pull requests by a fix on `main`                | in R3   |
 | R5   | Worker takes Camunda 8 client updates through their steps                 | in R3   |
 | R7   | One version in all repositories of the cockpit chain at once              | running |
+| R8   | The same update in several repositories or in a fork, judged once         | running |
 | B2   | Periodic builds of all repositories at night, two slots, in order         | running |
 | R2   | Merge green pull requests Renovate left although it should merge them     | running |
 | L    | A worker which hits the subscription limit stops and notes it             | running |

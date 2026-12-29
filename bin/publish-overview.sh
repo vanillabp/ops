@@ -31,6 +31,7 @@ put() { # put <marker> <file> <heading if the marker is missing>
   fi
 }
 put needs-a-human-pull-requests "$data/needs-a-human-pull-requests.md" "Pull requests which need a human"
+put update-groups "$data/update-groups.md" "Updates in several repositories"
 put pull-requests "$data/pull-requests-table.md" "Open pull requests"
 put boards "$data/boards-table.md" "Project boards"
 
