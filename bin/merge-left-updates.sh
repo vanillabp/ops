@@ -19,12 +19,15 @@ set -uo pipefail
 max=${MAX_BUILDS:-2}
 bot='vanillabp-ops[bot]'
 day_ago=$(date -u -d '-1 day' +%FT%TZ)
+error=$(mktemp)
+trap 'rm -f "$error"' EXIT
 
 for repo in $(repos); do
   candidates=$(gh_as "$repo" pr list -R "$repo" --state open --limit 100 --author app/renovate \
-    --json number,url,title,body,createdAt,isDraft,mergeStateStatus,headRefOid,labels,statusCheckRollup,comments \
+    --json number,url,title,author,body,createdAt,isDraft,mergeStateStatus,headRefOid,labels,statusCheckRollup,comments \
     --jq "$pr_conditions .[] | (if left_by_renovate(\"$day_ago\") then \"left\" elif merge_for_worker then \"approved\" else empty end) as \$why
-          | \"\\(.number) \\(.headRefOid) \\(.url) \\(\$why)\"" 2>/dev/null)
+          | \"\\(.number) \\(.headRefOid) \\(.url) \\(\$why)\"" 2>"$error") \
+    || { echo "::warning title=Could not be read::$repo: $(head -c 300 "$error")"; continue; }
   while read -r number sha url why; do
     [ -n "$number" ] || continue
     case $why in

@@ -226,7 +226,9 @@ is_fork() {
 pr_conditions='
 def label_names: [.labels[].name];
 def has_label($name): label_names | index($name) != null;
-def by_renovate: .author.login == "app/renovate";
+# A list without the field author stops the caller here. Otherwise every pull request would count as
+# one of somebody else, and nobody would notice.
+def by_renovate: (.author // error("the list has no field author")) | .login == "app/renovate";
 def renovate_merges_it: .body | test("Automerge\\*\\*: Enabled");
 def renovate_leaves_it: .body | contains("**Automerge**: Disabled");
 def has_checks: (.statusCheckRollup | length) > 0;
