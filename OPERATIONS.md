@@ -251,12 +251,16 @@ pull requests of three repositories belonged together, and that a rule for them 
    exists: in the stop list, a Renovate rule, a comment at a pin or a `DECISIONS.md`.
 4. If a decision exists and a repository lacks it, the worker opens a pull request with the missing
    rule, preferably in `vanillabp/renovate-config`, because a fork keeps its own `renovate.json`. A
-   maintainer merges it. It writes no rule for something nobody decided, and it closes nothing:
+   maintainer merges it. It writes no rule for something nobody decided, and none which could keep
+   a security fix away. It closes nothing:
    Renovate closes its pull requests once the rule is in.
 5. A script (`bin/post-group-assessment.sh`) puts the assessment on the first pull request and a
-   link to it on every other one. The hidden line `<!-- ops-update-group: <link> -->` says that a
-   pull request is covered. If another one joins the group later, the group is judged again.
-6. The daily overview has one block per group with the assessment and its pull requests.
+   link to it on every other one. The hidden line `<!-- ops-update-group: <link> <versions> -->`
+   says that a pull request is covered, and at which versions. If another pull request joins the
+   group, or Renovate raises a version in one, the group is judged again.
+6. The daily overview has one block per group with the assessment and its pull requests. A pull
+   request which no other rule takes on stays under "Needs a human" until somebody acts on the
+   assessment. The label `in-hand` silences it.
 
 ---
 
@@ -578,7 +582,6 @@ promise a path the workers do not take. The first status which fits wins:
 | Approved by the R3 worker  | The R3 worker read this commit and found nothing to change; the script of R2 merges it when a build slot is free                                                                                                                                                                                          | R3                                  |
 | Waits for the R3 worker    | Renovate, a minor or major the R3 worker takes (green or red), and when the next worker can run                                                                                                                                                                                                           | R3                                  |
 | Waits for the R8 worker    | An update of several repositories, or in a fork, which is not judged yet, and for which no other rule applies                                                                                                                                                                                             | R8                                  |
-| Judged as a group          | The same, and the R8 worker has judged it; see its block in the overview                                                                                                                                                                                                                                  | R8                                  |
 | Waits for a fix            | The R3 worker took this commit and waits for its fix to be merged                                                                                                                                                                                                                                         | R3                                  |
 | Fork sync                  | A sync which `merge-sync-prs.sh` approves or merges, or whose conflicts a worker solves or has solved                                                                                                                                                                                                     | B4                                  |
 | In development             | A maintainer's pull request which changed in the last three days                                                                                                                                                                                                                                          | O                                   |

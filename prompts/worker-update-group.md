@@ -11,6 +11,9 @@ empty, the pull requests are closed or judged already: end with `STATUS: nothing
 The first pull request, $ISSUE_URL, gets the assessment. Its repository `$REPOSITORY` is
 checked out in `$REPO_DIR` on its default branch. `$OPS_DIR/repos.txt` lists all repositories.
 
+If the pull requests have an assessment already (a comment with `<!-- ops-update-group:`), the
+group or a version has changed since. Read it, check what is new, and write a full one again.
+
 You do not decide on a single pull request. The worker of R3 reads the release notes and the red
 build of each one later. You find out what they have in common.
 
@@ -37,11 +40,18 @@ build of each one later. You find out what they have in common.
    the missing rule. Put it into `default.json` of `vanillabp/renovate-config` if it holds for
    every repository, else into the `renovate.json` of the repository. Take over the reason in the
    `description`, in plain English, and name what has to happen for the rule to go. Test it with
-   `npx --yes --package renovate -- renovate-config-validator <file>`. Before you start, look for
+   `env -i PATH="$PATH" HOME="$HOME" npx --yes --package renovate@45.57.0 -- renovate-config-validator
+   renovate.json`: that version, and without the tokens of this run. The validator goes by the file
+   name, so check a copy of `default.json` under the name `renovate.json` in a directory of its own. Before you start, look for
    an open pull request which does it already. Branch `ops/renovate-<short-slug>`,
    `$OPS_DIR/bin/wait-idle.sh` right before the push, commit messages end with
    `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`, last line of the text
    `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+   Write no rule which holds an update back if the package has an open security alert in any of the
+   repositories (`$OPS_DIR/bin/gh-in.sh <owner/repo> api "repos/<owner/repo>/dependabot/alerts?state=open"`),
+   if you cannot read the alerts of a repository of the group, or if the release notes name a
+   security fix. Then say in the assessment only that a maintainer has to decide, never why, and
+   end with `STATUS: needs-human`. Both the assessment and `result.md` are public.
    Add a rule only for a decision which somebody has made. If you think a rule is missing but
    nobody decided it, say so in the assessment and do not write it.
 7. Write the assessment to `$OUT_DIR/assessment.md`. Do not post it yourself: a script puts it on

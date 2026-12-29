@@ -216,7 +216,9 @@ $board[0] as $items | $approvals[0] as $waiting | . as $all
 # pull request alone, where it belongs to a story, and where another rule has it already.
 | (first($groups[] | select(any(.pullRequests[]; .url == $pr.url))) // null) as $group
 | (if $group and ($rated.group == "No rule applies" or $rated.group == "Comes with the sync") then
-     if $group.assessment then status($rated.group | if . == "No rule applies" then "Judged as a group" else . end; "judged together with the other pull requests of \($group.name), see its block above"; r8)
+     if $group.assessment and $rated.human then
+       human("Read the assessment"; "no rule takes it on, and it was judged together with the other pull requests of \($group.name): [the assessment](\($group.assessment))"; r8)
+     elif $group.assessment then status($rated.group; "judged together with the other pull requests of \($group.name), see its block above"; r8)
      elif is_taken("Worker update-group \($group.lead.repository)#\($group.lead.number)@\($group.id)") then
        human("Look at the update group"; "the update-group worker left no assessment of \($group.name)"; r8)
      else status("Waits for the R8 worker"; "judged once for all repositories with \($group.name), \($when_group)"; r8) end
@@ -232,7 +234,7 @@ rm -f "$all"
 jq -s -r --slurpfile unreadable <(jq -s '[.[] | select(.list == "pull-requests")]' "$out/unreadable.jsonl") \
   --argjson board_items "$(jq length "$out/board-items.json")" '
 def order: ["Waits for a maintainer", "No rule applies", "Story", "In development", "Checks running",
-            "In hand", "Part of a chain raise", "Approved by the R3 worker", "Waits for the R3 worker", "Waits for the R8 worker", "Judged as a group", "Waits for a fix", "Renovate merges it", "Fork sync",
+            "In hand", "Part of a chain raise", "Approved by the R3 worker", "Waits for the R3 worker", "Waits for the R8 worker", "Waits for a fix", "Renovate merges it", "Fork sync",
             "Comes with the sync", "Draft", "Held back by the stop list"] as $o
   | (.group | if startswith("Story: ") then "Story" else . end) as $g | ($o | index($g)) // 99;
 def cell: gsub("\\|"; "\\|");
