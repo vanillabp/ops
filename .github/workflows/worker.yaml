@@ -34,7 +34,8 @@ permissions:
 jobs:
   work:
     runs-on: ubuntu-latest
-    # three rounds of at most about an hour each, and the setup
+    # Up to three rounds and the setup. A round lasts about an hour if it waits for a slot, but only
+    # wait-idle.sh looks at the clock, so a long build can make it longer.
     timeout-minutes: 210
     steps:
       - uses: actions/checkout@v7
