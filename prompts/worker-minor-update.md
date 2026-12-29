@@ -47,7 +47,7 @@ red build; a red build only means more to fix.
    is 3.9.16); `$OPS_DIR/bin/wait-idle.sh` right before every push; `Closes #<n>` for the
    check issues it answers; last line of its text
    `🤖 Generated with [Claude Code](https://claude.com/claude-code)`; commit messages end with
-   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Once that pull request is merged
+   `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`. Once that pull request is merged
    by a maintainer, Renovate rebases its own, and the next worker approves it.
 6. Write the assessment as a comment on the Renovate pull request: what the update brings,
    what our code needed, links to your pull request and the answered issues.

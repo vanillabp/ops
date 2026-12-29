@@ -6,6 +6,10 @@
 # A worker which ended because the limit of the Claude subscription is used up has the status
 # "limit" (task L). LIMIT_FILE holds the time at which the limit starts again, see run-claude.sh.
 # Nobody has to do anything then: the search for work gives the target to a worker again.
+#
+# The same holds once per target if only something technical stopped the worker: status "retry",
+# tokens which were old again after the last round ("new-tokens"), or no result at all. The second
+# time in eight days it counts as "failed" and goes to Slack.
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 result=${1:?result file}
@@ -23,13 +27,31 @@ else
   text="The worker wrote no result. See its run."
 fi
 
+[ "$status" = new-tokens ] && text="It ran out of time while it waited for a free build slot."
+case "$status" in
+  retry | new-tokens | failed)
+    this="$KIND $REPOSITORY#$TARGET"
+    [ "$KIND" = red-run ] && this="$KIND $REPOSITORY:$TARGET"
+    if ! worker_retries | cut -d' ' -f2- | grep -qxF "$this"; then
+      status=retry
+      text=$(printf '%s\n\nNobody has to do anything: a worker takes this on once more.\n\n<!-- ops-worker-retry: %s %s -->' \
+        "$text" "${RUN##*/}" "$this")
+    else
+      status=failed
+      text=$(printf '%s\n\nThis was the second try, so no worker takes it on again for a week.' "$text")
+    fi
+    ;;
+esac
+
 line="Worker $KIND for $URL: **$status**. Run: $RUN"
 summary "$line"
 summary "$text"
 
 issue=$(open_overview)
+recorded=""
 if [ -n "$issue" ]; then
-  gh_as vanillabp/ops issue comment "$issue" -R vanillabp/ops --body "$(printf '%s\n\n%s' "$line" "$text")" >/dev/null
+  # prints the link of the new comment
+  recorded=$(gh_as vanillabp/ops issue comment "$issue" -R vanillabp/ops --body "$(printf '%s\n\n%s' "$line" "$text")" | tail -n 1)
 fi
 
 # append_markers <api path of a comment or issue> <lines>: adds hidden lines to its body
@@ -60,13 +82,30 @@ settled() {
     --jq '.state == "closed" or ([.labels[].name] | index("in-hand") != null)' 2>/dev/null | grep -qx true
 }
 
+# slack_text: what a maintainer reads in the channel. It has to say what is to be done, because a
+# bare link leaves them guessing, see the message on a security alert of 2026-12-29. Only a reply to
+# a question comes back to a worker, so only a question asks for one.
+slack_text() {
+  local todo
+  if [ "$status" = failed ]; then
+    printf 'A worker broke off twice: %s\nTo do: read what stopped it, then start it again with "Re-run all jobs", or do the work by hand.\nTask: %s\nRun: %s' \
+      "$REPOSITORY" "$URL" "$RUN"
+  else
+    todo=$(sed -n 's/^TODO: *//p' <<< "$text" | head -n 1)
+    printf 'A worker needs you: %s\nTo do: %s\nTask: %s' "$REPOSITORY" "${todo:-Read the details, the worker named no single step.}" "$URL"
+  fi
+  [ -n "$recorded" ] && printf '\nDetails: %s' "$recorded"
+  [ "$status" = needs-human ] && [ -n "$question" ] \
+    && printf '\nQuestion: %s\nReply in this thread or on GitHub (replies here are copied to the GitHub issue).' "$question"
+  return 0
+}
+
 case "$status" in
   needs-human | failed)
     if settled; then
       summary "Slack not posted: it is closed, or a maintainer has it already."
     else
-      slack_post "$(printf 'Worker needs a human: %s %s\n%s\nReply in this thread or on GitHub (replies here are copied to the GitHub issue).' \
-        "$REPOSITORY" "$status" "${question:-$URL}")"
+      slack_post "$(slack_text)"
     fi
     ;;
 esac

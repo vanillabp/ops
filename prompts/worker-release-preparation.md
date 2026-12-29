@@ -62,7 +62,7 @@ For the other repositories use `$OPS_DIR/bin/check-out.sh` and `$OPS_DIR/bin/gh-
    `ops/release-<train>` from `main`. Its first line is `Prepares the release in $ISSUE_URL.`
    Run `$OPS_DIR/bin/wait-idle.sh "Push <owner/repo> ops/release-<train>: version pages for
    release <train>"` right before every push. Commit messages end with
-   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. A new pull request's last line
+   `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`. A new pull request's last line
    is `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
    Do not change the blueprints or `showcase-vuejs` to the release versions yet: they build
    against the snapshots until the release is on Maven Central (step 8).

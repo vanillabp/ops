@@ -475,7 +475,12 @@ repository inside it (see "When Claude runs"). It follows the prompt in `prompts
 kind: it opens a pull request, reruns a run once, adds a story, or asks on the issue. It
 never merges, closes or cancels anything, and calls `bin/wait-idle.sh` before every push.
 Its result goes as a comment on the open daily overview issue, and to Slack if a human has
-to act. Slack stays quiet if the issue or pull request was closed meanwhile or has the label
+to act. The Slack message says what is to be done (the line `TODO:` of the result) and links
+the task and the result. If only something technical stopped the worker, for example no free
+build slot, nobody has to act: the result has the status `retry` and a hidden line
+(`<!-- ops-worker-retry: <run id> <kind> <target> -->`), and the search for work gives the target
+to a worker once more. If that one breaks off too, the status is `failed`, and that goes to
+Slack. Slack stays quiet if the issue or pull request was closed meanwhile or has the label
 `in-hand`.
 
 Whoever takes something on which waits for a maintainer, a person or an agent who works for
@@ -514,6 +519,18 @@ closed, the search for work starts an `answer` worker for the thread, once, unle
 started after both the comment and the merge. Only a comment of the app counts, so nobody
 else can start work this way. Without the line, work which waits for a merge came back only
 when the target was free again after seven days, see camunda8-adapter#365.
+
+### Tokens
+
+A token of the GitHub App lives one hour, and a worker may need longer, above all when it waits
+for a build slot. The key which makes new tokens stays with the workflow; Claude never gets it,
+because it reads texts of other people. So a worker works in up to three rounds. When its tokens
+are older than 50 minutes, `bin/wait-idle.sh` takes no slot and ends with exit code 75. The worker
+commits locally and ends its turn with `STATUS: new-tokens`. The workflow makes new tokens and
+continues the same Claude session on the same machine (`bin/work.sh`, `prompts/new-tokens.md`), so
+no build or commit is lost. No checkout holds a token: git asks `bin/git-credential-ops.sh`, which
+gives it the one of the current round. On 2026-12-29 a finished fix was lost because the
+tokens ended while the worker waited for its slot.
 
 ### Sessions
 

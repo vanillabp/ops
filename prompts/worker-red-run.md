@@ -30,7 +30,7 @@ branches and open pull requests. `gh` is logged in with that token.
    `$OPS_DIR/bin/wait-idle.sh` right before the push, push, and open a pull request with
    `gh pr create`. Its text is plain English, names the red run, and its last line is
    `🤖 Generated with [Claude Code](https://claude.com/claude-code)`. Commit messages end with
-   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+   `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
 4. For a bigger fix: add a story as a draft item to the GitHub project of the repository
    (`gh project list --owner <org>`; the token in `GH_TOKEN_VANILLABP` may write to the
    projects of `vanillabp`), in the format of the existing stories there (Background, The

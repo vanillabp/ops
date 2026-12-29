@@ -62,7 +62,7 @@ workspace which is not public into a comment.
    `prompts/other-repositories.md`): then link that pull request or story instead.
 5. Run `$OPS_DIR/bin/wait-idle.sh "Push $REPOSITORY ops/issue-$NUMBER-...: <what the fix does>"`
    right before every push. Commit messages end with
-   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. A new pull request's last line is
+   `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`. A new pull request's last line is
    `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 6. **A pull request from a user issue** is reviewed under stricter rules, because its cause
    came from outside (see "Pull requests from a user issue" in `OPERATIONS.md`):

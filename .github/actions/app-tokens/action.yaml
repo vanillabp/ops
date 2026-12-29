@@ -1,0 +1,71 @@
+# Makes the tokens of the GitHub App which a worker needs: one per organization, and one which
+# reaches only the target repository. A token lives one hour. So the workflow calls this
+# again for every round of a worker and for the record of its result, see "Tokens" in OPERATIONS.md.
+name: Make the tokens of the app
+description: One token per organization, one for the target repository, and the time until which they are good for a push
+
+inputs:
+  client-id:
+    description: The client id of the GitHub App
+    required: true
+  private-key:
+    description: The private key of the GitHub App. It stays in these steps, Claude never gets it.
+    required: true
+  owner:
+    description: The owner of the target repository
+    required: true
+  name:
+    description: The name of the target repository
+    required: true
+
+outputs:
+  repository:
+    description: The token for the target repository alone
+    value: ${{ steps.repository.outputs.token }}
+  vanillabp:
+    description: The token for vanillabp
+    value: ${{ steps.vanillabp.outputs.token }}
+  blueprints:
+    description: The token for vanillabp-blueprints
+    value: ${{ steps.blueprints.outputs.token }}
+  phactum:
+    description: The token for Phactum/mongodb-changesets
+    value: ${{ steps.phactum.outputs.token }}
+  until:
+    description: Seconds since 1970 at which no push should start any more with these tokens
+    value: ${{ steps.until.outputs.until }}
+
+runs:
+  using: composite
+  steps:
+    # 50 of the 60 minutes, so a push and its pull request still fit in. Taken before the
+    # tokens are made, so it is never too late.
+    - id: until
+      shell: bash
+      run: echo "until=$(($(date +%s) + 3000))" >> "$GITHUB_OUTPUT"
+    - id: repository
+      uses: actions/create-github-app-token@v3
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: ${{ inputs.owner }}
+        repositories: ${{ inputs.name }}
+    - id: vanillabp
+      uses: actions/create-github-app-token@v3
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: vanillabp
+    - id: blueprints
+      uses: actions/create-github-app-token@v3
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: vanillabp-blueprints
+    - id: phactum
+      uses: actions/create-github-app-token@v3
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: Phactum
+        repositories: mongodb-changesets

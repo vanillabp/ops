@@ -293,11 +293,23 @@ worker_limits() {
           | .body | capture("<!-- ops-worker-limit: (?<until>[0-9TZ:-]+) (?<run>[0-9]+) -->") | "\(.until) \(.run)"' 2>/dev/null
 }
 
+# worker_retries: prints "<id of the run> <kind> <repo>#<target>" for each worker of the last eight
+# days which only something technical stopped. Such a worker leaves a hidden line in its comment on
+# the daily overview (record-worker-result.sh), at most one per target.
+worker_retries() {
+  gh_as vanillabp/ops api --paginate \
+    "repos/vanillabp/ops/issues/comments?since=$(date -u -d '-8 days' +%FT%TZ)&per_page=100" \
+    --jq '.[] | select(.user.login == "vanillabp-ops[bot]")
+          | .body | capture("<!-- ops-worker-retry: (?<run>[0-9]+) (?<target>[^ ]+ [^ ]+) -->") | "\(.run) \(.target)"' 2>/dev/null
+}
+
 # worker_runs: the runs of the workflow "Worker" of the last seven days as JSON. A run which hit
-# the limit of the subscription is left out: its target was not worked on, so it is free again.
+# the limit of the subscription, or which is to be tried once more, is left out: its target is
+# free again.
 worker_runs() {
   local limited
-  limited=$(worker_limits | jq -R -s -c '[split("\n")[] | select(. != "") | split(" ")[1] | tonumber]')
+  limited=$({ worker_limits | cut -d' ' -f2; worker_retries | cut -d' ' -f1; } \
+    | jq -R -s -c '[split("\n")[] | select(. != "") | tonumber]')
   gh_as vanillabp/ops run list -R vanillabp/ops -w worker.yaml -L 200 --json databaseId,displayTitle,createdAt,status \
     --jq "[.[] | select(.createdAt > \"$(date -u -d '-7 days' +%FT%TZ)\")
            | select(.databaseId | IN(${limited:-[]}[]) | not)]"
