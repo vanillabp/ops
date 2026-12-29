@@ -38,6 +38,9 @@
 #
 # From 22:00 to 6:59 Vienna time a waiter takes no slot while a build of nightly.txt is still
 # to be started by the scheduler (run-nightly.sh). IGNORE_NIGHT=1 lifts that for one call.
+#
+# Exit code 75: the GitHub tokens of a worker are too old for a push (OPS_TOKENS_UNTIL, seconds
+# since 1970, set by worker.yaml). No slot was taken. Nobody else sets that variable.
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 
@@ -152,6 +155,11 @@ said=""
 said_at=0
 deadline=$(( $(date +%s) + 21600 ))
 while [ "$(date +%s)" -lt "$deadline" ]; do
+  if [ -n "${OPS_TOKENS_UNTIL:-}" ] && [ "$(date +%s)" -ge "$OPS_TOKENS_UNTIL" ]; then
+    echo "Your GitHub tokens are too old for a push, and no slot was taken. Do not push. Commit" \
+      "locally, write 'STATUS: new-tokens' as the only line of result.md and end your turn." >&2
+    exit 75
+  fi
   keep_the_queue_page_alive
   # At night the builds of nightly.txt come first (task B2): a waiter takes no slot while one
   # of them is still to be started. The scheduler starts them every 15 minutes, and a slot

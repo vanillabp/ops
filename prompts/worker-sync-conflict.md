@@ -44,7 +44,7 @@ in with that token.
    why. Say that it must be merged with a merge commit, not a squash, and that #$NUMBER is
    then merged with it, because its head is part of the merge. Its last line is
    `🤖 Generated with [Claude Code](https://claude.com/claude-code)`. Commit messages end with
-   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+   `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
 9. Comment on #$NUMBER, starting with `<!-- ops-worker -->`: which pull request solves its
    conflicts, and what is left for a person (steps 3 to 6 of `CONTRIBUTING.md`, the merge).
 10. Do not merge. Do not close anything, also not #$NUMBER. Do not push to `main` or to

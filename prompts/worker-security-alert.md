@@ -71,7 +71,7 @@ of the run, so it follows the same rule. Nothing about the alert goes anywhere e
    touches, `-pl <module> -am`, with the tests. Run
    `$OPS_DIR/bin/wait-idle.sh "Push $REPOSITORY ops/security-...: <the version raise>"` right
    before every push. Commit messages end with
-   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. The pull request's last line is
+   `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`. The pull request's last line is
    `🤖 Generated with [Claude Code](https://claude.com/claude-code)`. A Dependabot alert closes
    by itself once the fix is on the default branch.
 7. Do not merge, close, dismiss or cancel anything, and do not push to the default branch. Do

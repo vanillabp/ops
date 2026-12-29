@@ -35,7 +35,7 @@ push branches and open pull requests. `gh` is logged in with that token.
    across all repositories. Then push and open a pull request with `gh pr create`. Its text is
    plain English and says what changed and why, ends with `Closes #$TARGET` if it settles the
    issue, and its last line is `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
-   Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+   Commit messages end with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
 7. Do not merge. Do not close anything. Do not push to the default branch.
 
 Stop and ask instead of changing code when the issue needs a decision of the maintainer: the

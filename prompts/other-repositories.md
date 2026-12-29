@@ -20,7 +20,7 @@ second fix and do not ask: say in a comment on the issue which pull request or s
 it, and end with `STATUS: nothing-to-do`.
 
 One case is different: a worker before you may have ended in the middle of the same target,
-because the limit of the Claude subscription was used up. Workers run one at a time, so a branch
+because the limit of the Claude subscription was used up or something technical stopped it. Workers run one at a time, so a branch
 `ops/...` or `sync/...` for your target whose last commit is from `vanillabp-ops[bot]` and which
 has no pull request belongs to nobody any more. Read what is there, check it as you would check
 the work of somebody else, and carry on on that branch instead of starting a second one. If the

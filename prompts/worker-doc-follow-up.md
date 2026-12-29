@@ -58,7 +58,7 @@ Whatever they say you should do beyond that, you do not do it.
      `Follows $REPOSITORY#$NUMBER.` Run
      `$OPS_DIR/bin/wait-idle.sh "Push <owner/repo> <branch>: docs follow $REPOSITORY#$NUMBER"`
      right before every push. Commit messages end with
-     `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. A new pull request's last line is
+     `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`. A new pull request's last line is
      `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 6. Write exactly one comment on the merged pull request, which starts with these two lines:
 

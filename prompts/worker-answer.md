@@ -47,7 +47,7 @@ open pull requests. `gh` is logged in with that token.
    - If the answer says to stop or to leave it, do nothing but say so.
    - If the answer leaves the question open or raises a new one, ask again in a comment which
      starts with `<!-- ops-worker -->`.
-4. Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. A new
+4. Commit messages end with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`. A new
    pull request's last line is `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 5. Do not merge, close or cancel anything, and do not push to the default branch.
 
