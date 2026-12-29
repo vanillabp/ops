@@ -71,7 +71,7 @@ jobs:
             {
               echo "The limit of the Claude subscription is used up until $(cat "$RUNNER_TEMP/claude-limit"), so Claude wrote no text today. The scripts wrote the lists below. Red runs and issues are missing."
               printf '\n## %s\n\n<!-- %s -->\n' "Needs a human" needs-a-human-pull-requests \
-                "Open pull requests" pull-requests "Project boards" boards
+                "Updates in several repositories" update-groups "Open pull requests" pull-requests "Project boards" boards
             } > out/overview.md
             # publish-overview.sh posts the same line only once
             echo "The limit of the Claude subscription is used up until $(cat "$RUNNER_TEMP/claude-limit"), no worker starts" > out/slack.txt

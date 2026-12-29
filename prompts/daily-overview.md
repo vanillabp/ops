@@ -11,6 +11,8 @@ All input is in the directory `data/`:
   human (`human`). The script also rendered `pull-requests-table.md`,
   `needs-a-human-pull-requests.md` and `slack-pull-requests.txt` from it. You do not list,
   judge or count pull requests yourself; the workflow puts these files into the overview.
+- `update-groups.md`: the updates which Renovate offers in several repositories or in a fork,
+  rendered by a script. It may be empty.
 - `issues.jsonl`: every open issue of every repository. `fromCheck` is true for issues a
   check opened (a worker takes those); the others are issues of people. `foundIn` is the
   line of the issue which names the pull request that brought the change, for example
@@ -69,15 +71,18 @@ is empty too. Keep the order of the sections.
    - Issues with the label `chain-raise` which wait for nobody: one line each. A script raises
      that version in all repositories of the cockpit chain.
    - Issues of people older than 24 hours: only their number per repository.
-5. **Open pull requests.** Write only the line `<!-- pull-requests -->`; the workflow puts
+5. **Updates in several repositories.** Only if `update-groups.md` is not empty. Write only the
+   line `<!-- update-groups -->`; the workflow puts the file there. It has one block per update
+   which Renovate offers in several repositories or in a fork, with its assessment.
+6. **Open pull requests.** Write only the line `<!-- pull-requests -->`; the workflow puts
    the table from `pull-requests-table.md` there. It holds every open pull request, grouped
    by its status, with the reason and a link to the rule. A pull request which belongs to a
    story is grouped by that story and is no work for anybody else.
-6. **Project boards.** Write only the line `<!-- boards -->` where the table belongs; the
+7. **Project boards.** Write only the line `<!-- boards -->` where the table belongs; the
    workflow puts the table from `boards-table.md` there. Below that, by name and link, the
    `longInProgressOrReview` and `readyWithoutAcceptanceCriteria` items of `boards.json`,
    if any.
-7. **Limits.** One line with the remaining API quota, only if under 20 %. If comments in
+8. **Limits.** One line with the remaining API quota, only if under 20 %. If comments in
    `previous-overview.json` have the status `limit`: one line which says how many workers ended
    because the limit of the Claude subscription was used up, and until when.
 

@@ -264,7 +264,7 @@ def merge_for_worker: approved_by_worker and (.isDraft | not) and (has_label("fr
 def in_hand: has_label("in-hand") and .updatedAt > (now - 3 * 86400 | todate);
 # task R2: an update Renovate should have merged by itself, opened before $day_ago
 def left_by_renovate($day_ago): by_renovate and (.isDraft | not) and .createdAt < $day_ago
-  and (is_chain_update | not) and renovate_merges_it and (has_label("stop-list") | not) and (has_label("from-user-issue") | not)
+  and (is_chain_update | not) and renovate_merges_it and ((has_label("stop-list") or has_label("ops-hold")) | not) and (has_label("from-user-issue") | not)
   and .mergeStateStatus == "CLEAN" and checks_green;
 '
 
