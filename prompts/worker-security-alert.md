@@ -39,7 +39,9 @@ it follows the same rule. Nothing about the alert goes anywhere else.
    `$OPS_DIR/repos.txt` resolves, not only at the alerts:
    `$OPS_DIR/bin/gh-in.sh <owner/repo> api repos/<owner/repo>/dependency-graph/sbom --jq
    '.sbom.packages[] | select(.name == "<package>") | .versionInfo'`. A repository which
-   resolves a vulnerable version gets its fix from you now. A fork gets it by the sync.
+   resolves a vulnerable version gets its fix from you now. A fork gets it by the sync. The pull
+   request in a repository without an alert does not mention an alert: it only describes the
+   change in general words.
 2. Find where the version comes from. In a Maven module run
    `mvn -q dependency:tree -Dincludes=<groupId>:<artifactId>` in the module of the manifest
    (Maven 3.9, `mvn` on the PATH is 3.9.16; see `vanillabp-maven-builds` for the settings and
