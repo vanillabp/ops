@@ -27,12 +27,18 @@ else
   text="The worker wrote no result. See its run."
 fi
 
-# A pull request which only has to be merged is no question to a maintainer: it is reviewed and merged
-# in an interactive session (see "Workers" in OPERATIONS.md), whatever the worker made of it.
-if [ "$status" = needs-human ] && grep -qiE '^TODO: *(please )?(review and )?merge ' <<< "$text" \
-  && ! grep -qE 'https://github.com/[^ )]+#issuecomment-[0-9]+' <<< "$text"; then
-  status=pull-request
-fi
+# A pull request which only has to be merged is no question to a maintainer: it is reviewed and
+# merged in an interactive session (see "Workers" in OPERATIONS.md), whatever the worker made of it.
+# Only a result whose single TODO line is the merge and links, and nothing else, counts. Anything
+# more goes out: one message too many is better than a lost one. The labels from-user-issue and
+# ops-hold are not looked at here, the next daily overview asks for those pull requests.
+pr_link='https://github\.com/[^ /]+/[^ /]+/pull/[0-9]+'
+only_to_merge() {
+  [ "$(grep -c '^TODO:' <<< "$text")" = 1 ] \
+    && grep -qiE "^TODO: *(please )?(review and )?merge (pull request )?$pr_link((, | and |, and )$pr_link)*\.?$" <<< "$text" \
+    && ! grep -qE 'https://github.com/[^ )]+#issuecomment-[0-9]+' <<< "$text"
+}
+[ "$status" = needs-human ] && only_to_merge && status=pull-request
 
 [ "$status" = new-tokens ] && text="It ran out of time while it waited for a free build slot."
 case "$status" in

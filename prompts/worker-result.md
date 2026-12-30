@@ -15,9 +15,10 @@ whatever list of statuses your task names.
 
 `STATUS: needs-human` sends a message to a maintainer's phone. Use it only when a person has
 to do or decide something which you may not. The second line of `result.md` is then
-`TODO: ` and one sentence in plain English which says exactly what: "Decide on <link> whether ...", "Change the setting ... of <repository>". If there are options, name the one you
-recommend. The maintainer reads this line in the message, so it must make sense on its own. What
-your task says about privacy holds for it too.
+`TODO: ` and one sentence in plain English which says exactly what: "Decide on <link> whether
+...", "Change the setting ... of <repository>". If there are options, name the one you recommend.
+The maintainer reads this line in the message, so it must make sense on its own. What your task
+says about privacy holds for it too.
 
 A pull request which only has to be reviewed and merged needs nobody on the phone, no matter
 whether you opened it or found it: the maintainers do that in their sessions. Then the status is

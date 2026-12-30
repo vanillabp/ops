@@ -485,9 +485,9 @@ Slack. Slack stays quiet if the issue or pull request was closed meanwhile or ha
 
 A pull request of a worker is reviewed and merged in an interactive session of the maintainers,
 like every other one. The daily overview lists it as "Reviewed in a session", and Slack asks nobody
-for it. The same holds for a worker whose only `TODO:` is to merge a pull request: its status
-counts as `pull-request`. Two kinds still wait for a maintainer: a pull request from a user
-issue, because of its stricter rules, and one with the label `ops-hold`.
+for it. The same holds for a worker whose only `TODO:` is to merge pull requests, with nothing
+else in that line: its status counts as `pull-request`. Two kinds still wait for a maintainer: a
+pull request from a user issue, because of its stricter rules, and one with the label `ops-hold`.
 
 Whoever takes something on which waits for a maintainer, a person or an agent who works for
 one, says so with `bin/in-hand.sh <owner/repo>#<number>`. It adds the label `in-hand`. From
@@ -620,10 +620,11 @@ The table, the pull requests under "Needs a human" and their Slack lines are ren
 script. Claude writes the rest. A repository whose pull requests cannot be read is listed
 as such, never as having none.
 
-The Slack summary holds the runs which are still red and the items of "Needs a human", one line per item, the pull
-requests with their rule and its link, and the link to the issue. It is posted only when it
-differs from the summary of the previous overview. If nothing changed, or nothing is red
-and nothing needs a human, nobody is notified. Nothing a worker, a script or Renovate will handle goes to Slack.
+The Slack summary holds the runs which are still red and the items of "Needs a human", one line
+per item, the pull requests with their rule and its link, and the link to the issue. It is posted
+only when it differs from the summary of the previous overview. If nothing changed, or nothing
+is red and nothing needs a human, nobody is notified. A red run is named even if a worker takes
+it. Nothing else which a worker, a script or Renovate will handle goes to Slack.
 
 ## W. Weekly report (Script)
 
@@ -688,11 +689,14 @@ kinds of alert. A list GitHub refuses is reported as not readable, never as "no 
   and again in each repository which uses it), and one version raise closes them all: on
   2026-12-19 about 120 alerts came from twelve packages. The worker is started for the repository
   with the most of them, a fork last, with the number of one alert as its target, because the
-  names of worker runs are public. It finds where the dependency comes from (our own pin, a platform BOM, a library, a test
-  tool), looks for a fix under way and at the stop list, and raises the version in a pull request
-  when the fix is ours. A version a platform BOM manages is not overridden without a maintainer;
-  a fix only available in a blocked line is a reason to review the stop list entry, and the
-  worker asks. In a fork the fix goes into the Camunda 7 adapter, which the sync follows.
+  names of worker runs are public. It also looks at the repositories without an alert, in the
+  dependency graph of GitHub: GitHub raises each alert on its own, hours or a day apart, so the
+  same problem would come back one repository at a time. The worker finds where the dependency
+  comes from (our own pin, a platform BOM, a library, a test tool), looks for a fix under way and
+  at the stop list, and raises the version in a pull request when the fix is ours. A version a
+  platform BOM manages is not overridden without a maintainer; a fix only available in a blocked
+  line is a reason to review the stop list entry, and the worker asks. In a fork the fix goes
+  into the Camunda 7 adapter, which the sync follows.
 - Code scanning and secret scanning alerts go to no worker. They are about our own code and our
   own secrets, and a maintainer handles them.
 
