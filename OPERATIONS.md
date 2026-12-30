@@ -691,9 +691,9 @@ kinds of alert. A list GitHub refuses is reported as not readable, never as "no 
 
 This repository and its runs are public, an alert page is visible to maintainers only. So
 neither the report nor a worker names the package, the advisory or the weakness of an open
-alert; they link the alert. A fix pull request names the version raise like every update. The
-Claude session of a `security-alert` worker is not kept as an artifact. Only a maintainer
-dismisses an alert.
+alert; they link the alert. A fix pull request names no dependency in its title, text, commit
+messages or branch either; only its diff does. The Claude session of a `security-alert` worker
+is not kept as an artifact. Only a maintainer dismisses an alert.
 
 ### U. Upstream releases (Script, weekly)
 

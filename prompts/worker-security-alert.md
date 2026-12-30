@@ -16,11 +16,14 @@ token. For the other repositories use `$OPS_DIR/bin/check-out.sh` and `$OPS_DIR/
 
 **What stays private.** `vanillabp/ops` and its runs are public, and your `result.md` becomes a
 comment on a public issue. An alert page is visible to maintainers only. So `result.md`, and
-every comment, issue and story you write, names the alert only by its link: no package name,
-no advisory, no CVE, no description of the weakness. A pull request which raises the version
-may name the dependency and the two versions, as every update does, and says "Fixes a Dependabot
-alert of this repository" without the advisory. Your last answer is printed into the public log
-of the run, so it follows the same rule. Nothing about the alert goes anywhere else.
+every comment, issue and story you write, names the alert only by its link: no package name, no
+advisory, no CVE, no description of the weakness. The same holds for the title and the text of
+a pull request, for its commit messages and for the name of the branch: say "Fixes a Dependabot
+alert of this repository" and describe the change in general words, for example "The report
+imports the platform BOM now". The code you change may name a dependency, as the raise of a pin
+or a comment next to it has to. The text around it never does: write "Raises a pinned version"
+and let the diff show which one. Your last answer is printed into the public log of the run, so
+it follows the same rule. Nothing about the alert goes anywhere else.
 
 1. Read alert #$NUMBER (`gh api repos/$REPOSITORY/dependabot/alerts/$NUMBER`) for the package
    name, then list the alerts of that package in all repositories:
