@@ -1,7 +1,8 @@
 #!/bin/bash
 # Task O of OPERATIONS.md, second half: opens the overview written by Claude as a new
 # issue, closes yesterday's issue with a link to it, and posts the Slack summary if a
-# human has something to do and the summary differs from the previous overview's.
+# run is still red or a human has something to do, and the summary differs from the previous
+# overview's.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 dir=${1:?directory with overview.md and slack.txt}
@@ -44,8 +45,13 @@ if [ -n "$previous" ]; then
   previous_summary=$(ops issue view "$previous" -R vanillabp/ops --json body --jq .body \
     | sed -n 's/^<!-- slack-summary: \(.*\) -->$/\1/p' | head -n 1 | base64 -d 2>/dev/null || true)
 fi
-# The pull requests come from pr-status.sh, everything else from Claude
-summary_now=$(cat "$data/slack-pull-requests.txt" "$dir/slack.txt" 2>/dev/null | sed "/^ *$/d" | sort -u || true)
+# The red runs come from gather-overview.sh and the pull requests from pr-status.sh, everything
+# else from Claude. A red run is named without its link: every night has a new one, and the same
+# red would be posted again each day.
+red_runs() {
+  jq -r '"Still red: \(.repository | sub("^vanillabp/"; "")), \(.workflow)"' "$data/red-runs.jsonl"
+}
+summary_now=$({ red_runs; cat "$data/slack-pull-requests.txt" "$dir/slack.txt"; } 2>/dev/null | sed "/^ *$/d" | sort -u || true)
 printf '\n<!-- slack-summary: %s -->\n' "$(printf '%s' "$summary_now" | base64 -w0)" >> "$dir/overview.md"
 # the Claude session which wrote it, so an answer to the overview can continue it
 [ -n "${CLAUDE_SESSION:-}" ] && printf '<!-- claude-session: %s -->\n' "$CLAUDE_SESSION" >> "$dir/overview.md"
@@ -58,11 +64,11 @@ if [ -n "$previous" ]; then
 fi
 
 if [ -z "$summary_now" ]; then
-  summary "Slack not posted: nothing needs a human."
+  summary "Slack not posted: nothing is red and nothing needs a human."
 elif [ "$summary_now" = "$previous_summary" ]; then
   summary "Slack not posted: the summary is the same as the one of the previous overview."
 else
-  text=$(printf 'Daily overview %s: needs a human\n%s\n%s\nPlease reply in this thread (replies are copied to the GitHub issue).' "$date" "$(sed 's/^/• /' <<< "$summary_now")" "$url")
+  text=$(printf 'Daily overview %s\n%s\n%s\nPlease reply in this thread (replies are copied to the GitHub issue).' "$date" "$(sed 's/^/• /' <<< "$summary_now")" "$url")
   slack_post "$text"
   [ -n "${SLACK_TS:-}" ] && remember_slack_thread vanillabp/ops "${url##*/}" "$SLACK_TS"
 fi

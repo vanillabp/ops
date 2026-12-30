@@ -115,6 +115,9 @@ def no_rule: {name: "no rule", url: ops("OPERATIONS.md")};
 def status($group; $note; $rule): {group: $group, note: $note, rule: $rule, human: false};
 # $todo is the short "what to do" of the Slack line
 def human($todo; $note; $rule): {group: "Waits for a maintainer", todo: $todo, note: $note, rule: $rule, human: true};
+# A pull request a worker opened is reviewed and merged in the interactive sessions of the
+# maintainers, like every other one. So it is listed, but nobody is asked for it.
+def in_a_session($note; $rule): status("Reviewed in a session"; $note; $rule);
 def gap($note; $rule): {group: "No rule applies", todo: "No rule applies", note: $note, rule: $rule, human: true};
 def is_taken($title): $taken | index($title) != null;
 def comment_bodies: [(.comments // [])[].body];
@@ -197,12 +200,11 @@ $board[0] as $items | $approvals[0] as $waiting | . as $all
          elif checks_red then human("Look at the red sync"; "a red sync, a person finds out why"; b4)
          elif checks_green and .mergeStateStatus == "CLEAN" then status("Fork sync"; "merge-sync-prs.sh checks and merges it when a build slot is free, on working days"; b4)
          else gap("a sync merge-sync-prs.sh cannot merge (\(.mergeStateStatus))"; b4) end
-       else human("Review and merge the sync"; "a worker solved the conflicts of a sync; a person reviews and merges it"; b4) end
+       else in_a_session("a worker solved the conflicts of a sync; it is reviewed and merged in an interactive session"; b4) end
      elif has_label("from-user-issue") then
        human("Review under the stricter rules"; "from a user issue, so it is reviewed under the stricter rules";
              playbook("I2, pull requests from a user issue"; "pull-requests-from-a-user-issue"))
-     else human("Review and merge\(if checks_red then " (red)" else "" end)";
-                "a pull request of a worker, which a maintainer reviews and merges\(if checks_red then "; red" else "" end)"; workers) end
+     else in_a_session("a pull request of a worker, reviewed and merged in an interactive session\(if checks_red then "; red" else "" end)"; workers) end
 
    elif .author.is_bot then gap("a pull request of \(.author.login)"; no_rule)
    elif $waits_for_approval then
@@ -234,7 +236,7 @@ rm -f "$all"
 jq -s -r --slurpfile unreadable <(jq -s '[.[] | select(.list == "pull-requests")]' "$out/unreadable.jsonl") \
   --argjson board_items "$(jq length "$out/board-items.json")" '
 def order: ["Waits for a maintainer", "No rule applies", "Story", "In development", "Checks running",
-            "In hand", "Part of a chain raise", "Approved by the R3 worker", "Waits for the R3 worker", "Waits for the R8 worker", "Waits for a fix", "Renovate merges it", "Fork sync",
+            "In hand", "Reviewed in a session", "Part of a chain raise", "Approved by the R3 worker", "Waits for the R3 worker", "Waits for the R8 worker", "Waits for a fix", "Renovate merges it", "Fork sync",
             "Comes with the sync", "Draft", "Held back by the stop list"] as $o
   | (.group | if startswith("Story: ") then "Story" else . end) as $g | ($o | index($g)) // 99;
 def cell: gsub("\\|"; "\\|");
