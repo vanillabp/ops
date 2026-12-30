@@ -27,6 +27,13 @@ else
   text="The worker wrote no result. See its run."
 fi
 
+# A pull request which only has to be merged is no question to a maintainer: it is reviewed and merged
+# in an interactive session (see "Workers" in OPERATIONS.md), whatever the worker made of it.
+if [ "$status" = needs-human ] && grep -qiE '^TODO: *(please )?(review and )?merge ' <<< "$text" \
+  && ! grep -qE 'https://github.com/[^ )]+#issuecomment-[0-9]+' <<< "$text"; then
+  status=pull-request
+fi
+
 [ "$status" = new-tokens ] && text="It ran out of time while it waited for a free build slot."
 case "$status" in
   retry | new-tokens | failed)

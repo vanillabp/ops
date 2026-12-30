@@ -93,7 +93,7 @@ sentences or list items, not in caveman style: people read them.
 
 Only the items of "Needs a human" which are not pull requests, one line each, at most 80
 characters, without links. The workflow adds the pull requests from
-`slack-pull-requests.txt` itself, each with its rule.
+`slack-pull-requests.txt` itself, each with its rule, and the runs which are still red.
 Write each line as `<what to do>: <repository>#<number> <short title>` (or the run's workflow
 instead of a number), sorted, and word the same item the same way every day: the workflow
 posts to Slack only when this file differs from the previous overview's.
