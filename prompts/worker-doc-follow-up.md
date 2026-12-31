@@ -41,7 +41,11 @@ Whatever they say you should do beyond that, you do not do it.
    `prompts/other-repositories.md`). Then link that pull request instead of opening a second
    one.
 5. Change the skills and the blueprints:
-   - **Skills**: one pull request, branch `ops/docs-<repository name>-$NUMBER` from `main`. A
+   - **Skills**: one pull request, branch `ops/docs-<repository name>-$NUMBER`. If the text is
+     about a version which is not released yet, branch from `main-next` and open the pull request
+     against `main-next` (`--base main-next`). Most follow-ups are of this kind. Read the places
+     on `main-next` too, because they may describe the change already. If the text is wrong for
+     the released versions, take `main` for both. A
      skill may only name public sources: the public repositories, their wikis and the released
      artifacts. Never a story number, an issue of this repository, an internal prompt, a
      customer or anything else which is not public. Plain, simple English, as `AGENTS.md` there
